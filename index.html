@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2308142c'/%3E%3Cpath d='M16 4l2.8 8.6L28 16l-9.2 3.4L16 28l-2.8-8.6L4 16l9.2-3.4z' fill='%23f4c97a'/%3E%3C/svg%3E" />
   <title>繁星 · 初一班级 360° 星空 / Starry Sky</title>
   <style>
     :root {
@@ -646,7 +647,7 @@
     </div>
   </section>
 
-  <!-- Modal 1: Live QR Code + GitHub Sync -->
+  <!-- Modal 1: Live QR Code + Cloud Relay + GitHub Sync -->
   <div class="modal-backdrop" id="qrModal" hidden>
     <div class="modal-box">
       <div class="card-head">
@@ -657,8 +658,16 @@
         <button class="card-close" id="btnCloseQr" type="button">×</button>
       </div>
       <div class="seg-group" id="qrModeSwitch" style="margin-bottom:10px;">
-        <button type="button" class="seg-btn active" data-mode="live" data-i18n="qrModeLive">现场实时回收（免登录＋自动推 GitHub）</button>
-        <button type="button" class="seg-btn" data-mode="pages" data-i18n="qrModePages">GitHub Pages 公开网址</button>
+        <button type="button" class="seg-btn active" data-mode="pages" data-i18n="qrModePages">GitHub Pages 永久二维码（4G / Wi-Fi 通用）</button>
+        <button type="button" class="seg-btn" data-mode="live" data-i18n="qrModeLive">本机局域网模式</button>
+      </div>
+      <div style="margin-bottom:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.045);border:1px solid rgba(203,221,247,0.18);">
+        <label class="field-label" data-i18n="cloudRelayLabel">云端中转箱网址（Google Apps Script Web App，填完可自动抓回本机）</label>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <input id="cloudUrlInput" class="field-input" style="flex:1;min-width:200px;font-size:13px;" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          <button class="btn-secondary" id="btnSaveCloudUrl" type="button" data-i18n="saveCloudBtn">保存并连接</button>
+          <button class="btn-secondary" id="btnCloudPullNow" type="button" data-i18n="pullCloudBtn">立即抓取</button>
+        </div>
       </div>
       <div class="qr-wrap">
         <div class="qr-frame" id="qrContainer"></div>
@@ -723,6 +732,9 @@
       analyzeNameStars, assignUniquePattern, buildCandidatePatch,
       formatDuration, eqToHorizontalVec, playChime, createVoiceRecorder, hashString
     } from "./assets/shared_data.js";
+    import {
+      getCloudApiUrl, setCloudApiUrl, isUsingDefaultCloudUrl, cloudGet, cloudPost
+    } from "./assets/cloud_config.js";
 
     const GITHUB_PAGES_BASE = "https://lee666eel-commits.github.io/fanxing-sky";
 
@@ -774,8 +786,11 @@
         bridgeQuote: "离开熟悉的华小与家人住进宿舍，刚面对陌生夜空时会感到不安；当我们一颗一颗点亮并认出彼此的名字与声音，辽阔的繁星就成了亲切的朋友。1927 年远赴法国留学的巴金，也是在海上这样仰望星空的。",
         fxNone: "360° 月海全景", fxPolaris: "北极星与北斗七星", fxCrux: "南十字座", fxOrion: "猎户座（天上巨人）", fxFirefly: "比喻：无数萤火虫飞舞",
         qrTitle: "现场扫码 · 填写星事卡",
-        qrModeLive: "现场实时回收（免登录＋自动推 GitHub）",
-        qrModePages: "GitHub Pages 公开网址",
+        qrModeLive: "本机局域网模式",
+        qrModePages: "GitHub Pages 永久二维码（4G / Wi-Fi 通用）",
+        cloudRelayLabel: "云端中转箱网址（Google Apps Script Web App，填完自动抓回本机）",
+        saveCloudBtn: "保存并连接",
+        pullCloudBtn: "立即抓取",
         openCardTab: "新标签打开星事卡", syncGithubBtn: "立即同步到 GitHub",
         inboxTitle: "老师私密悄悄话信箱",
         inboxLockHint: "为保护学生隐私，请输入教师口令查看（默认：2026）",
@@ -848,8 +863,11 @@
         bridgeQuote: "Leaving home for a new boarding school can feel unfamiliar at first—until we light each star and recognize one another's names and voices. In 1927, Ba Jin gazed at this same sea sky on his voyage to France and felt stars become friends.",
         fxNone: "360° Moonlit Sea", fxPolaris: "Polaris & Big Dipper", fxCrux: "Southern Cross", fxOrion: "Orion (Sky Giant)", fxFirefly: "Simile: Fireflies",
         qrTitle: "Scan QR · Star Story Card",
-        qrModeLive: "Live Local Collection (No Login + GitHub Sync)",
-        qrModePages: "Public GitHub Pages URL",
+        qrModeLive: "Local LAN Mode",
+        qrModePages: "Permanent GitHub Pages QR (4G / Wi-Fi)",
+        cloudRelayLabel: "Cloud Relay URL (Google Apps Script Web App — auto-fetches cards to this PC)",
+        saveCloudBtn: "Save & Connect",
+        pullCloudBtn: "Fetch Now",
         openCardTab: "Open Card in New Tab", syncGithubBtn: "Sync to GitHub Now",
         inboxTitle: "Private Teacher Whisper Inbox",
         inboxLockHint: "Enter teacher passcode to protect student privacy (default: 2026)",
@@ -900,8 +918,12 @@
       soundOn: true,
       serverOnline: false,
       serverInfo: null,
+      cloudApiUrl: getCloudApiUrl(),
+      cloudOnline: false,
+      cloudLastSync: "",
       serverWhisperCount: 0,
-      qrMode: "live",
+      teacherPass: "2026",
+      qrMode: "pages",
       whisperUnlocked: false,
       particles: [],
       ripples: [],
@@ -1481,6 +1503,9 @@
     const elQrServerBadge = document.getElementById("qrServerBadge");
     const elGhSyncStatus = document.getElementById("ghSyncStatus");
     const elQrModeSwitch = document.getElementById("qrModeSwitch");
+    const elCloudUrlInput = document.getElementById("cloudUrlInput");
+    const elBtnSaveCloudUrl = document.getElementById("btnSaveCloudUrl");
+    const elBtnCloudPullNow = document.getElementById("btnCloudPullNow");
 
     const elWhisperModal = document.getElementById("whisperModal");
     const elWhisperLockView = document.getElementById("whisperLockView");
@@ -1752,9 +1777,10 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "roster-btn";
-        if (stu.audio && stu.audio.dataUrl) btn.classList.add("has-voice");
+        const hasV = Boolean((stu.audio && stu.audio.dataUrl) || stu.hasAudio);
+        if (hasV) btn.classList.add("has-voice");
         if (state.viewingId === stu.id && state.stageMode === "view") btn.classList.add("active");
-        btn.textContent = `${stu.audio && stu.audio.dataUrl ? "🔊" : "★"} ${stu.name}`;
+        btn.textContent = `${hasV ? "🔊" : "★"} ${stu.name}`;
         btn.addEventListener("click", () => viewStudent(stu.id));
         elRosterStrip.appendChild(btn);
       });
@@ -1916,6 +1942,15 @@
       if (stu.audio && stu.audio.dataUrl) {
         elViewAudioPlayer.hidden = false;
         bindAudioPlayer(stu.audio, elBtnViewPlay, elViewAudioRange, elViewAudioTime, "hearVoice");
+      } else if (stu.hasAudio && state.cloudApiUrl) {
+        elViewAudioPlayer.hidden = false;
+        elBtnViewPlay.textContent = state.lang === "en" ? "Loading voice..." : "正在加载声音…";
+        elViewAudioTime.textContent = `00:00 / ${formatDuration(stu.audioDurationSec || 0)}`;
+        ensureCloudAudio(stu.id).then((audioObj) => {
+          if (audioObj && state.viewingId === stu.id && state.stageMode === "view") {
+            bindAudioPlayer(audioObj, elBtnViewPlay, elViewAudioRange, elViewAudioTime, "hearVoice");
+          }
+        });
       } else {
         elViewAudioPlayer.hidden = true;
       }
@@ -1972,6 +2007,18 @@
       if (idx >= 0) state.students[idx] = publicCard;
       else state.students.push(publicCard);
       await dbPut(publicCard);
+
+      // Sync to Cloud Relay (Google Sheet) if configured
+      if (state.cloudApiUrl) {
+        try {
+          await cloudPost(state.cloudApiUrl, {
+            action: "submit",
+            ...publicCard,
+            clearAudio: !publicCard.audio,
+            whisper: whisperText
+          });
+        } catch (_) {}
+      }
 
       // If running with local live server, push directly to server too (server isolates whisper + syncs GitHub!)
       if (state.serverOnline) {
@@ -2160,15 +2207,103 @@
     }
 
     /* =========================================================
-     * 11. Live Server Polling & GitHub Sync + QR Code Modal + Private Whisper Inbox
+     * 11. Cloud Relay (Google Sheet) + Live Server Polling + QR Code Modal + Private Whisper Inbox
      * ========================================================= */
+    const fetchingAudioIds = new Set();
+
+    async function ensureCloudAudio(stuId) {
+      const stu = state.students.find((s) => s.id === stuId);
+      if (!stu || !state.cloudApiUrl) return null;
+      if (stu.audio && stu.audio.dataUrl) return stu.audio;
+      if (fetchingAudioIds.has(stuId)) return null;
+      fetchingAudioIds.add(stuId);
+      try {
+        const res = await cloudGet(state.cloudApiUrl, { action: "audio", id: stuId });
+        if (res && res.ok && res.audio && res.audio.dataUrl) {
+          stu.audio = res.audio;
+          stu.hasAudio = true;
+          await dbPut(stu);
+          renderRoster();
+          return stu.audio;
+        }
+      } catch (_) {
+      } finally {
+        fetchingAudioIds.delete(stuId);
+      }
+      return null;
+    }
+
+    async function pollCloudRelay(showFeedback = false) {
+      if (!state.cloudApiUrl) return;
+      try {
+        const payload = await cloudGet(state.cloudApiUrl, { action: "list" });
+        if (!payload || !payload.ok) {
+          state.cloudOnline = false;
+          if (showFeedback) showToast(state.lang === "en" ? "Cloud relay unreachable" : "云端中转箱暂不可达");
+          return;
+        }
+        state.cloudOnline = true;
+        state.cloudLastSync = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        elBtnQrModal.classList.add("live-dot");
+
+        if (Array.isArray(payload.students)) {
+          let changed = false;
+          payload.students.forEach((cCard) => {
+            const localIdx = state.students.findIndex((s) => s.id === cCard.id);
+            if (localIdx < 0) {
+              state.students.push(cCard);
+              loadSprite(cCard.patternId);
+              dbPut(cCard);
+              changed = true;
+            } else {
+              const prev = state.students[localIdx];
+              const sameVer = (cCard.updatedAt || cCard.createdAt) === (prev.updatedAt || prev.createdAt);
+              if (!sameVer) {
+                // Preserve cached audio if audio hasn't changed, or re-fetch if updated
+                const keepAudio = cCard.hasAudio && prev.audio && prev.audio.dataUrl && prev.audioDurationSec === cCard.audioDurationSec ? prev.audio : null;
+                state.students[localIdx] = { ...cCard, audio: keepAudio };
+                loadSprite(cCard.patternId);
+                dbPut(state.students[localIdx]);
+                changed = true;
+              }
+            }
+            // Background pre-fetch audio for any student with cloud audio not yet cached locally
+            const curObj = state.students.find((s) => s.id === cCard.id);
+            if (curObj && curObj.hasAudio && !(curObj.audio && curObj.audio.dataUrl)) {
+              ensureCloudAudio(curObj.id);
+            }
+          });
+          if (changed) {
+            elHeroHint.classList.add("hidden");
+            renderRoster();
+          }
+        }
+        if (typeof payload.whisperCount === "number") {
+          state.serverWhisperCount = Math.max(state.serverWhisperCount || 0, payload.whisperCount);
+          elBtnWhisperInbox.textContent = `${tStr("inboxBtn")} (${Math.max(state.serverWhisperCount, Object.keys(state.localWhispers).length)})`;
+        }
+        if (!elQrModal.hidden) renderQrModal();
+        if (showFeedback) {
+          showToast(state.lang === "en"
+            ? `Synced ${state.students.length} card(s) from cloud`
+            : `已从云端抓回 ${state.students.length} 份星事卡`);
+        }
+      } catch (_) {
+        state.cloudOnline = false;
+        if (showFeedback) showToast(state.lang === "en" ? "Cloud fetch failed" : "云端抓取失败，请检查网址与部署权限");
+      }
+    }
+
     async function pollLiveServer() {
+      if (location.hostname.endsWith("github.io") || !location.protocol.startsWith("http")) return;
+      if (state.cloudApiUrl && !state.serverOnline) return;
       try {
         const infoRes = await fetch("/api/info", { cache: "no-store" });
         if (!infoRes.ok) return;
         const info = await infoRes.json();
         state.serverOnline = true;
         state.serverInfo = info;
+        if (!state.cloudApiUrl && state.qrMode === "pages") state.qrMode = "live";
         elBtnQrModal.classList.add("live-dot");
 
         const cardsRes = await fetch("/api/cards", { cache: "no-store" });
@@ -2196,7 +2331,7 @@
             }
           }
           if (typeof payload.whisperCount === "number") {
-            state.serverWhisperCount = payload.whisperCount;
+            state.serverWhisperCount = Math.max(state.serverWhisperCount || 0, payload.whisperCount);
             elBtnWhisperInbox.textContent = `${tStr("inboxBtn")} (${Math.max(state.serverWhisperCount, Object.keys(state.localWhispers).length)})`;
           }
         }
@@ -2206,7 +2341,7 @@
     }
 
     async function loadStaticPublishedCards() {
-      if (state.serverOnline) return;
+      if (state.serverOnline || state.cloudOnline) return;
       try {
         const res = await fetch("./data/cards.json", { cache: "no-store" });
         if (!res.ok) return;
@@ -2223,20 +2358,41 @@
       } catch (_) {}
     }
 
+    function buildPagesCardUrl() {
+      const qs = new URLSearchParams();
+      if (state.lang === "en") qs.set("lang", "en");
+      // If teacher entered a custom Cloud URL not yet hardcoded into assets/cloud_config.js, embed ?api= so phones connect immediately!
+      if (state.cloudApiUrl && !isUsingDefaultCloudUrl()) {
+        qs.set("api", state.cloudApiUrl);
+      }
+      const qStr = qs.toString();
+      return `${GITHUB_PAGES_BASE}/card.html${qStr ? "?" + qStr : ""}`;
+    }
+
     function renderQrModal() {
       const langParam = state.lang === "en" ? "?lang=en" : "";
       const liveUrl = state.serverOnline && state.serverInfo && state.serverInfo.lanCardUrl
         ? state.serverInfo.lanCardUrl + langParam
         : `${location.origin}${location.pathname.replace(/[^/]*$/, "")}card.html${langParam}`;
-      const pagesUrl = `${GITHUB_PAGES_BASE}/card.html${langParam}`;
+      const pagesUrl = buildPagesCardUrl();
 
-      const useUrl = (state.qrMode === "live" && state.serverOnline) ? liveUrl : pagesUrl;
-      elQrServerBadge.textContent = state.serverOnline
-        ? (state.lang === "en" ? "Live Server Connected" : "现场收集服务已就绪")
-        : (state.lang === "en" ? "GitHub Pages Mode" : "GitHub Pages 静态模式");
+      const activeMode = (state.qrMode === "live" && state.serverOnline) ? "live" : "pages";
+      const useUrl = activeMode === "live" ? liveUrl : pagesUrl;
+
+      if (state.cloudOnline) {
+        elQrServerBadge.textContent = state.lang === "en" ? "Cloud Relay Connected" : "云端中转箱已连接";
+      } else if (state.serverOnline) {
+        elQrServerBadge.textContent = state.lang === "en" ? "Local Server Ready" : "本机局域网服务就绪";
+      } else {
+        elQrServerBadge.textContent = state.lang === "en" ? "GitHub Pages Static" : "GitHub Pages 静态模式";
+      }
+
+      if (document.activeElement !== elCloudUrlInput) {
+        elCloudUrlInput.value = state.cloudApiUrl || "";
+      }
 
       elQrModeSwitch.querySelectorAll(".seg-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.mode === (state.serverOnline ? state.qrMode : "pages"));
+        b.classList.toggle("active", b.dataset.mode === activeMode);
       });
       elQrUrlText.textContent = useUrl;
 
@@ -2245,19 +2401,32 @@
         const qr = window.qrcode(0, "M");
         qr.addData(useUrl);
         qr.make();
-        elQrContainer.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2 });
+        elQrContainer.innerHTML = qr.createSvgTag({ cellSize: useUrl.length > 90 ? 4 : 6, margin: 2 });
       }
-      elGhSyncStatus.textContent = state.serverOnline && state.serverInfo && state.serverInfo.lastGithubSync
-        ? `GitHub: ${state.serverInfo.lastGithubSync}`
-        : (state.serverOnline ? "GitHub Ready" : "GitHub Pages");
+      if (state.cloudOnline) {
+        elGhSyncStatus.textContent = `Cloud ✓ ${state.cloudLastSync}`;
+      } else if (state.serverOnline && state.serverInfo && state.serverInfo.lastGithubSync) {
+        elGhSyncStatus.textContent = `GitHub: ${state.serverInfo.lastGithubSync}`;
+      } else {
+        elGhSyncStatus.textContent = state.serverOnline ? "GitHub Ready" : "GitHub Pages";
+      }
       document.getElementById("btnSyncGithub").hidden = !state.serverOnline;
     }
 
     async function renderWhisperInbox() {
       const merged = { ...state.localWhispers };
+      const pass = state.teacherPass || elWhisperPassInput.value || "2026";
+      if (state.cloudApiUrl) {
+        try {
+          const d = await cloudGet(state.cloudApiUrl, { action: "whispers", pass });
+          if (d && d.ok && Array.isArray(d.whispers)) {
+            d.whispers.forEach((w) => { merged[w.id] = w; });
+          }
+        } catch (_) {}
+      }
       if (state.serverOnline) {
         try {
-          const r = await fetch("/api/whispers?pass=" + encodeURIComponent(elWhisperPassInput.value || "2026"));
+          const r = await fetch("/api/whispers?pass=" + encodeURIComponent(pass));
           if (r.ok) {
             const d = await r.json();
             (d.whispers || []).forEach((w) => { merged[w.id] = w; });
@@ -2418,6 +2587,9 @@
       if (!stu) return;
       state.students = state.students.filter((s) => s.id !== stu.id);
       await dbDelete(stu.id);
+      if (state.cloudApiUrl) {
+        try { await cloudPost(state.cloudApiUrl, { action: "delete", id: stu.id, pass: state.teacherPass || "2026" }); } catch (_) {}
+      }
       if (state.serverOnline) { try { await fetch("/api/cards/" + encodeURIComponent(stu.id), { method: "DELETE" }); } catch (_) {} }
       hideStageCard(); state.stageMode = "idle"; state.viewingId = null; renderRoster();
     });
@@ -2496,6 +2668,9 @@
       state.stageMode = "idle"; state.panorama = false; state.rhetoricFx = "none";
       elBtnPanorama.classList.remove("active");
       await dbClear();
+      if (state.cloudApiUrl) {
+        try { await cloudPost(state.cloudApiUrl, { action: "reset", pass: state.teacherPass || "2026" }); } catch (_) {}
+      }
       if (state.serverOnline) { try { await fetch("/api/reset", { method: "POST" }); } catch (_) {} }
       hideStageCard(); updateGuideBanner(); elHeroHint.classList.remove("hidden");
       flyToAzAlt((210 * Math.PI) / 180, 0.20, 56);
@@ -2516,6 +2691,26 @@
       if (!b) return;
       state.qrMode = b.dataset.mode;
       renderQrModal();
+    });
+    elBtnSaveCloudUrl.addEventListener("click", async () => {
+      const saved = setCloudApiUrl(elCloudUrlInput.value);
+      state.cloudApiUrl = saved;
+      state.cloudOnline = false;
+      if (saved) {
+        state.qrMode = "pages";
+        await pollCloudRelay(true);
+      } else {
+        showToast(state.lang === "en" ? "Cloud relay cleared" : "已清除云端中转网址");
+      }
+      renderQrModal();
+    });
+    elBtnCloudPullNow.addEventListener("click", async () => {
+      if (!state.cloudApiUrl) {
+        const saved = setCloudApiUrl(elCloudUrlInput.value);
+        state.cloudApiUrl = saved;
+      }
+      if (state.cloudApiUrl) await pollCloudRelay(true);
+      else showToast(state.lang === "en" ? "Enter Cloud Relay URL first" : "请先粘贴 Google Apps Script 网址");
     });
     document.getElementById("btnOpenCardTab").addEventListener("click", () => {
       window.open(elQrUrlText.textContent, "_blank");
@@ -2543,9 +2738,19 @@
       else setTimeout(() => elWhisperPassInput.focus(), 50);
     });
     document.getElementById("btnCloseWhisper").addEventListener("click", () => { elWhisperModal.hidden = true; });
-    document.getElementById("btnUnlockWhisper").addEventListener("click", () => {
-      if ((elWhisperPassInput.value || "").trim() === "2026") {
+    document.getElementById("btnUnlockWhisper").addEventListener("click", async () => {
+      const entered = (elWhisperPassInput.value || "").trim();
+      let ok = entered === "2026";
+      if (state.cloudApiUrl) {
+        try {
+          const check = await cloudGet(state.cloudApiUrl, { action: "whispers", pass: entered });
+          ok = Boolean(check && check.ok);
+        } catch (_) {}
+      }
+      if (ok) {
+        state.teacherPass = entered;
         state.whisperUnlocked = true;
+        elWhisperPassErr.textContent = "";
         elWhisperLockView.hidden = true;
         elWhisperListView.hidden = false;
         renderWhisperInbox();
@@ -2833,7 +3038,7 @@
           const topY = Math.min(...valid.map((p) => p.y));
           if (topY > 38) {
             const ly = Math.max(76, topY - 28);
-            const hasVoice = Boolean(stu.audio && stu.audio.dataUrl);
+            const hasVoice = Boolean((stu.audio && stu.audio.dataUrl) || stu.hasAudio);
             const pat = PATTERN_MAP[stu.patternId] || PATTERNS[0];
             hudCtx.save();
             hudCtx.textAlign = "center";
@@ -2955,8 +3160,10 @@
       if (state.students.length > 0) elHeroHint.classList.add("hidden");
       renderRoster();
       await pollLiveServer();
+      await pollCloudRelay(false);
       await loadStaticPublishedCards();
-      setInterval(pollLiveServer, 3500);
+      setInterval(() => { if (state.serverOnline) pollLiveServer(); }, 3500);
+      setInterval(() => pollCloudRelay(false), 4000);
       requestAnimationFrame(animate);
     });
   </script>

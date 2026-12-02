@@ -220,7 +220,12 @@ export function createVoiceRecorder(opts) {
       elapsedMs = 0;
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = pickMime();
-      mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+      try {
+        const recOpts = mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
+        mediaRecorder = new MediaRecorder(mediaStream, recOpts);
+      } catch (_) {
+        mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+      }
       mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
       mediaRecorder.onstop = () => {
         stopTracks();

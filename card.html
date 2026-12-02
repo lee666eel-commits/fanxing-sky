@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2308142c'/%3E%3Cpath d='M16 4l2.8 8.6L28 16l-9.2 3.4L16 28l-2.8-8.6L4 16l9.2-3.4z' fill='%23f4c97a'/%3E%3C/svg%3E" />
   <title>繁星 · 星事卡 / Star Story Card</title>
   <style>
     :root {
@@ -371,6 +372,7 @@
       PATTERNS, PATTERN_MAP, analyzeNameStars, assignUniquePattern,
       buildCandidatePatch, formatDuration, playChime, createVoiceRecorder
     } from "./assets/shared_data.js";
+    import { getCloudApiUrl, cloudPost } from "./assets/cloud_config.js";
 
     const I18N = {
       zh: {
@@ -408,7 +410,9 @@
         msgRecording: "录音中", msgPaused: "已暂停", msgCancelled: "已取消录音记录",
         msgMicUnavail: "可点「手机录音」按钮录制声音",
         okLive: "已成功提交你的星事卡！你的星座与声音已汇入全班星空，悄悄话已私密交给老师。",
-        okStatic: "星事卡文件已保存，交给老师即可汇入全班星空。"
+        okStatic: "星事卡文件已保存，交给老师即可汇入全班星空。",
+        errNetLock: "连接中转站失败，请检查网络后再试一次。",
+        errNetSubmit: "网络发送未成功，请再点一次发送，或先点「另存文件」留存。"
       },
       en: {
         pageTitle: "Starry Sky · Star Story Card",
@@ -445,7 +449,9 @@
         msgRecording: "Recording", msgPaused: "Paused", msgCancelled: "Recording cleared",
         msgMicUnavail: "Use the Phone Mic button to record audio",
         okLive: "Star Story Card submitted! Your constellation is now live on the class sky, and your whisper was sent privately to your teacher.",
-        okStatic: "Star Story Card file saved! Send it to your teacher to add it to the class sky."
+        okStatic: "Star Story Card file saved! Send it to your teacher to add it to the class sky.",
+        errNetLock: "Could not reach the relay server. Please check your connection and try again.",
+        errNetSubmit: "Network send failed. Please tap Submit again, or tap Save File as backup."
       }
     };
 
@@ -458,6 +464,7 @@
 
     // State
     let serverOnline = false;
+    const cloudApiUrl = getCloudApiUrl();
     let stage = 1; // 1 = lighting & locking, 2 = filling card & final submit
     let targetStars = 0;
     let surnameInfo = null;
@@ -480,10 +487,12 @@
       return img;
     }
 
-    // Check if connected to live classroom server
-    fetch("/api/info", { cache: "no-store" })
-      .then((r) => { if (r.ok) serverOnline = true; })
-      .catch(() => {});
+    // Only probe local classroom server when Cloud Relay URL is not configured and not on GitHub Pages
+    if (!cloudApiUrl && !location.hostname.endsWith("github.io") && location.protocol.startsWith("http")) {
+      fetch("/api/info", { cache: "no-store" })
+        .then((r) => { if (r.ok) serverOnline = true; })
+        .catch(() => {});
+    }
 
     // DOM
     const canvas = document.getElementById("skyCanvas");
@@ -752,8 +761,19 @@
         points: litPoints
       };
 
+      let lockFailedHard = false;
       try {
-        if (serverOnline) {
+        if (cloudApiUrl) {
+          const data = await cloudPost(cloudApiUrl, { action: "lock", ...reqBody });
+          if (data && data.ok && data.patternId) {
+            lockedId = data.id;
+            lockedSlotIndex = data.slotIndex;
+            lockedPatternId = data.patternId;
+          } else {
+            elErrStage1.textContent = (data && data.error) ? data.error : tStr("errNetLock");
+            lockFailedHard = true;
+          }
+        } else if (serverOnline) {
           const res = await fetch("/api/lock", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -766,7 +786,18 @@
             lockedPatternId = data.patternId;
           }
         }
-      } catch (_) {}
+      } catch (_) {
+        if (cloudApiUrl) {
+          elErrStage1.textContent = tStr("errNetLock");
+          lockFailedHard = true;
+        }
+      }
+
+      if (lockFailedHard) {
+        elBtnLockPattern.disabled = false;
+        elBtnLockPattern.textContent = tStr("btnLock");
+        return;
+      }
 
       if (!lockedPatternId) {
         // Offline / pure GitHub Pages static fallback lock
@@ -878,7 +909,21 @@
 
       const fullPayload = buildCardPayload(true);
       let submittedLive = false;
-      if (serverOnline) {
+      let cloudFailed = false;
+      if (cloudApiUrl) {
+        try {
+          const data = await cloudPost(cloudApiUrl, { action: "submit", ...fullPayload });
+          if (data && data.ok) {
+            submittedLive = true;
+            if (data.id) lockedId = data.id;
+            if (data.patternId) lockedPatternId = data.patternId;
+          } else {
+            cloudFailed = true;
+          }
+        } catch (_) {
+          cloudFailed = true;
+        }
+      } else if (serverOnline) {
         try {
           const res = await fetch("/api/submit", {
             method: "POST",
@@ -891,12 +936,16 @@
 
       if (submittedLive) {
         elSubmitSuccess.textContent = tStr("okLive");
+        elSubmitSuccess.hidden = false;
+        elPillStep2.classList.add("done");
+      } else if (cloudFailed) {
+        elErrStage2.textContent = tStr("errNetSubmit");
       } else {
         downloadCardFile();
         elSubmitSuccess.textContent = tStr("okStatic");
+        elSubmitSuccess.hidden = false;
+        elPillStep2.classList.add("done");
       }
-      elSubmitSuccess.hidden = false;
-      elPillStep2.classList.add("done");
       elBtnFinalSubmit.disabled = false;
       elBtnFinalSubmit.textContent = tStr("btnSubmit");
     });
