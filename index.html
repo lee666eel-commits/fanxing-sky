@@ -1,0 +1,2964 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>繁星 · 初一班级 360° 星空 / Starry Sky</title>
+  <style>
+    :root {
+      --bg: #020612;
+      --gold: #f4c97a;
+      --gold-bright: #ffe8b3;
+      --gold-soft: rgba(244, 201, 122, 0.30);
+      --astro: #8ec5ff;
+      --ink-panel: rgba(6, 14, 29, 0.84);
+      --ink-solid: rgba(8, 18, 37, 0.95);
+      --text-main: #f6f2e8;
+      --text-sub: #aac0da;
+      --text-dim: #738ba9;
+      --jade: #66c9a5;
+      --rec: #f06d64;
+      --danger: #f08a7b;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+      --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text-main);
+      font-family: var(--font-sans); user-select: none;
+    }
+
+    #webglWrap { position: fixed; inset: 0; z-index: 1; }
+    #webglWrap canvas { display: block; width: 100%; height: 100%; }
+    #hudCanvas {
+      position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%;
+      cursor: grab; touch-action: none;
+    }
+    #hudCanvas.dragging { cursor: grabbing; }
+    #hudCanvas.hover-star { cursor: pointer; }
+    #hudCanvas.free-lighting { cursor: crosshair; }
+
+    .drop-overlay {
+      position: fixed; inset: 0; z-index: 70; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(4, 10, 24, 0.78); backdrop-filter: blur(8px);
+      border: 3px dashed var(--gold); margin: 14px; border-radius: 22px; pointer-events: none;
+    }
+    .drop-overlay.active { display: flex; }
+    .drop-box {
+      text-align: center; padding: 26px 38px; border-radius: var(--radius-lg);
+      background: var(--ink-solid); border: 1px solid var(--gold-soft);
+    }
+    .drop-box h2 { font-family: var(--font-serif); font-size: 24px; color: var(--gold-bright); margin-bottom: 6px; }
+    .drop-box p { font-size: 14px; color: var(--text-sub); }
+
+    /* Top Bar */
+    .top-bar {
+      position: fixed; top: 12px; left: 16px; right: 16px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      pointer-events: none;
+    }
+    .top-left, .top-right {
+      display: flex; align-items: center; gap: 7px; pointer-events: auto; flex-wrap: wrap;
+    }
+    .brand-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: var(--radius-pill);
+      background: var(--ink-panel); border: 1px solid var(--gold-soft); backdrop-filter: blur(12px);
+    }
+    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold-bright); }
+    .brand-title { font-family: var(--font-serif); font-size: 15.5px; font-weight: 700; letter-spacing: 0.06em; }
+    .stat-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: var(--radius-pill);
+      background: var(--ink-panel); border: 1px solid rgba(203,221,247,0.18);
+      font-size: 12px; color: var(--text-sub); backdrop-filter: blur(10px); white-space: nowrap;
+    }
+    .stat-pill strong { color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+    .dome-readout { font-variant-numeric: tabular-nums; color: var(--text-dim); font-size: 11.5px; }
+
+    .ctrl-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: var(--radius-pill);
+      background: var(--ink-panel); border: 1px solid rgba(203,221,247,0.18);
+      color: var(--text-sub); font-size: 12px; backdrop-filter: blur(10px); white-space: nowrap;
+    }
+    .ctrl-pill input[type="range"] { width: 58px; accent-color: var(--gold); cursor: pointer; }
+
+    button {
+      font-family: var(--font-sans); cursor: pointer; border: none; outline: none;
+      white-space: nowrap; flex-shrink: 0;
+      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid var(--gold-bright); outline-offset: 2px;
+    }
+    button:disabled { opacity: 0.42; cursor: not-allowed; transform: none !important; }
+
+    .btn-ghost {
+      padding: 6px 11px; border-radius: var(--radius-pill);
+      background: var(--ink-panel); border: 1px solid rgba(203,221,247,0.22);
+      color: var(--text-main); font-size: 12px; backdrop-filter: blur(10px);
+    }
+    .btn-ghost:hover { border-color: var(--gold); color: var(--gold-bright); }
+    .btn-ghost.active { background: rgba(244,201,122,0.2); border-color: var(--gold); color: var(--gold-bright); }
+    .btn-ghost.astro-on { background: rgba(142,197,255,0.16); border-color: rgba(142,197,255,0.55); color: #cde6ff; }
+    .btn-ghost.live-dot::before {
+      content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--jade); margin-right: 6px; box-shadow: 0 0 8px var(--jade);
+    }
+
+    .btn-primary {
+      padding: 8px 15px; border-radius: var(--radius-pill);
+      background: linear-gradient(135deg, #f4c97a, #e2a84b);
+      color: #091325; font-size: 13px; font-weight: 700;
+      box-shadow: 0 4px 16px rgba(244,201,122,0.28);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 22px rgba(244,201,122,0.42); }
+    .btn-secondary {
+      padding: 7px 13px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(203,221,247,0.26);
+      color: var(--text-main); font-size: 12.5px;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.14); border-color: var(--gold-soft); }
+    .btn-danger {
+      padding: 7px 12px; border-radius: var(--radius-pill);
+      background: rgba(240,109,100,0.14); border: 1px solid rgba(240,109,100,0.42);
+      color: #ffb8b2; font-size: 12.5px;
+    }
+    .btn-danger:hover { background: rgba(240,109,100,0.28); color: #fff; }
+    .btn-rec {
+      padding: 7px 13px; border-radius: var(--radius-pill);
+      background: rgba(240,109,100,0.2); border: 1px solid rgba(240,109,100,0.6);
+      color: #ffd3cf; font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec); }
+    .rec-dot.pulsing { animation: recPulse 1s ease-in-out infinite; }
+    @keyframes recPulse { 50% { opacity: 0.25; transform: scale(1.25); } }
+
+    .hero-hint {
+      position: fixed; top: 23%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 12; text-align: center; pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease; max-width: min(90vw, 640px);
+    }
+    .hero-hint.hidden { opacity: 0; transform: translate(-50%, -56%); }
+    .hero-title {
+      font-family: var(--font-serif); font-size: clamp(32px, 5vw, 52px); font-weight: 700;
+      letter-spacing: 0.16em; color: var(--text-main);
+      text-shadow: 0 4px 28px rgba(2,6,18,0.92), 0 0 24px rgba(244,201,122,0.25);
+      margin-bottom: 8px;
+    }
+    .hero-sub { font-size: clamp(13.5px, 1.6vw, 16px); color: var(--text-sub); letter-spacing: 0.05em; line-height: 1.7; text-shadow: 0 2px 12px rgba(2,6,18,0.9); }
+
+    .guide-banner {
+      position: fixed; top: 96px; left: 50%; transform: translateX(-50%) translateY(-8px);
+      z-index: 18; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+      padding: 8px 16px; border-radius: var(--radius-pill);
+      background: var(--ink-solid); border: 1px solid var(--gold-soft);
+      box-shadow: 0 10px 32px rgba(0,0,0,0.45);
+      opacity: 0; pointer-events: none; transition: opacity 0.22s ease, transform 0.22s ease;
+      max-width: min(94vw, 820px);
+    }
+    .guide-banner.visible { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+    .guide-step { font-size: 13px; color: var(--gold-bright); font-weight: 700; }
+    .guide-text { font-size: 13px; color: var(--text-main); }
+    .guide-btn {
+      padding: 4px 10px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(203,221,247,0.24);
+      color: var(--text-main); font-size: 12px;
+    }
+    .guide-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+
+    /* Stage Card */
+    .stage-card {
+      position: fixed; left: 50%; bottom: 80px;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 26; width: min(94vw, 790px); max-height: calc(100vh - 150px);
+      overflow-y: auto; padding: 18px 22px;
+      border-radius: var(--radius-lg);
+      background: var(--ink-solid); border: 1px solid var(--gold-soft);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.06);
+      backdrop-filter: blur(18px);
+      opacity: 0; pointer-events: none; transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .stage-card.visible { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .card-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .star-tag {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px;
+      border-radius: var(--radius-pill); background: rgba(244,201,122,0.16);
+      border: 1px solid rgba(244,201,122,0.38); color: var(--gold-bright);
+      font-size: 12.5px; font-weight: 600;
+    }
+    .sub-badge {
+      font-size: 12px; color: var(--text-sub); padding: 3px 9px;
+      border-radius: var(--radius-pill); border: 1px solid rgba(203,221,247,0.18);
+    }
+    .card-close {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(255,255,255,0.07); color: var(--text-sub); font-size: 16px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .card-close:hover { background: rgba(255,255,255,0.16); color: #fff; }
+
+    .field-input, .field-textarea, .field-select {
+      width: 100%; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(203,221,247,0.24);
+      color: var(--text-main); font-family: var(--font-sans); font-size: 14.5px;
+      padding: 8px 12px;
+    }
+    .field-select option { background: #0a152a; color: var(--text-main); }
+    .field-input::placeholder, .field-textarea::placeholder { color: var(--text-dim); }
+    .field-textarea {
+      min-height: 70px; resize: vertical; line-height: 1.6; font-family: var(--font-serif); font-size: 15.5px;
+    }
+
+    .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 9px; }
+    .field-label { display: block; font-size: 12px; color: var(--text-sub); margin-bottom: 4px; }
+    .seg-group { display: flex; gap: 6px; }
+    .seg-btn {
+      flex: 1; padding: 8px 10px; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(203,221,247,0.22);
+      color: var(--text-sub); font-size: 13px;
+    }
+    .seg-btn.active { background: rgba(244,201,122,0.2); border-color: var(--gold); color: var(--gold-bright); font-weight: 600; }
+
+    /* Suggestion drawer (hidden until student clicks 我需要建议) */
+    .sug-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .sug-drawer {
+      margin-top: 8px; padding: 10px 12px; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.045); border: 1px solid rgba(244,201,122,0.24);
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .sug-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .sug-cat { font-size: 11.5px; color: var(--gold-bright); min-width: 48px; }
+    .sug-chip {
+      padding: 4px 10px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(203,221,247,0.22);
+      color: var(--text-main); font-size: 12.5px;
+    }
+    .sug-chip:hover { border-color: var(--gold); color: var(--gold-bright); background: rgba(244,201,122,0.16); }
+
+    /* Voice box */
+    .voice-box {
+      margin-top: 9px; padding: 10px 12px; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.045); border: 1px solid rgba(203,221,247,0.16);
+    }
+    .voice-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .voice-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .voice-meta { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-sub); }
+    .voice-timer { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--gold-bright); min-width: 42px; }
+    .meter-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; width: 44px; }
+    .meter-bars span { flex: 1; height: 4px; border-radius: 2px; background: var(--gold); transition: height 0.08s ease; }
+    .voice-status { font-size: 12px; color: var(--text-sub); margin-top: 5px; min-height: 14px; }
+
+    .audio-player {
+      display: flex; align-items: center; gap: 10px; margin-top: 9px;
+      padding: 9px 13px; border-radius: var(--radius-md);
+      background: rgba(244,201,122,0.10); border: 1px solid rgba(244,201,122,0.34);
+    }
+    .audio-play-btn {
+      padding: 6px 13px; border-radius: var(--radius-pill);
+      background: var(--gold); color: #091325; font-size: 12.5px; font-weight: 700;
+    }
+    .audio-progress { flex: 1; accent-color: var(--gold); cursor: pointer; }
+    .audio-time { font-size: 12px; color: var(--gold-bright); font-variant-numeric: tabular-nums; min-width: 78px; text-align: right; }
+
+    .whisper-box {
+      margin-top: 9px; padding: 10px 12px; border-radius: var(--radius-md);
+      background: rgba(102,201,165,0.08); border: 1px solid rgba(102,201,165,0.30);
+    }
+    .inline-error { margin-top: 6px; font-size: 12.5px; color: var(--danger); min-height: 16px; }
+
+    /* View Star Story Card */
+    .view-top { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+    .view-emblem {
+      width: 66px; height: 66px; border-radius: 14px; flex-shrink: 0;
+      background: radial-gradient(circle, rgba(244,201,122,0.22), rgba(7,15,31,0.9));
+      border: 1px solid var(--gold-soft); padding: 4px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .view-emblem img { width: 100%; height: 100%; object-fit: contain; }
+    .view-name { font-family: var(--font-serif); font-size: 27px; font-weight: 700; color: var(--gold-bright); letter-spacing: 0.05em; }
+    .view-sub { font-size: 13px; color: var(--text-sub); margin-top: 2px; }
+    .facts-grid {
+      display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0 10px;
+    }
+    .fact-pill {
+      padding: 4px 11px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(203,221,247,0.18);
+      font-size: 13px; color: var(--text-main);
+    }
+    .fact-pill span { color: var(--text-dim); margin-right: 4px; font-size: 12px; }
+    .view-assoc {
+      font-family: var(--font-serif); font-size: clamp(18px, 2.1vw, 22px);
+      line-height: 1.72; color: var(--text-main); letter-spacing: 0.02em;
+      padding: 10px 14px; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.045); border-left: 3px solid var(--gold);
+      margin-bottom: 6px;
+    }
+    .view-assoc-label { font-family: var(--font-sans); font-size: 12px; color: var(--gold-bright); display: block; margin-bottom: 4px; }
+
+    .card-actions {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(255,255,255,0.09); flex-wrap: wrap;
+    }
+    .card-btn-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    /* Modals: QR Code + Teacher Private Whisper Inbox */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 55; display: flex;
+      align-items: center; justify-content: center;
+      background: rgba(2, 6, 18, 0.72); backdrop-filter: blur(8px); padding: 16px;
+    }
+    .modal-box {
+      width: min(94vw, 560px); max-height: 86vh; overflow-y: auto;
+      padding: 22px 24px; border-radius: var(--radius-lg);
+      background: var(--ink-solid); border: 1px solid var(--gold-soft);
+      box-shadow: 0 24px 68px rgba(0,0,0,0.7);
+    }
+    .qr-wrap {
+      display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 14px 0;
+    }
+    .qr-frame {
+      background: #ffffff; padding: 16px; border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    }
+    .qr-url {
+      font-size: 13px; color: var(--gold-bright); word-break: break-all; text-align: center;
+      padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,0.06); width: 100%;
+    }
+    .whisper-item {
+      padding: 12px 14px; border-radius: var(--radius-md);
+      background: rgba(102,201,165,0.08); border: 1px solid rgba(102,201,165,0.28);
+      margin-bottom: 10px;
+    }
+    .whisper-meta { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--jade); margin-bottom: 5px; font-weight: 600; }
+    .whisper-text { font-family: var(--font-serif); font-size: 16px; line-height: 1.65; color: var(--text-main); }
+
+    /* Bridge panel */
+    .bridge-quote { font-family: var(--font-serif); font-size: clamp(17px, 2vw, 21px); line-height: 1.72; color: var(--text-main); margin: 6px 0 12px; }
+    .rhetoric-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+    .rhetoric-pill {
+      padding: 6px 12px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(203,221,247,0.22);
+      color: var(--text-main); font-size: 12.5px;
+    }
+    .rhetoric-pill:hover, .rhetoric-pill.active { background: rgba(244,201,122,0.2); border-color: var(--gold); color: var(--gold-bright); }
+    .rhetoric-note {
+      margin-top: 10px; padding: 10px 13px; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.05); border-left: 3px solid var(--gold);
+      font-size: 14px; line-height: 1.6; color: var(--text-sub);
+    }
+    .rhetoric-note strong { color: var(--gold-bright); }
+
+    /* Bottom Dock */
+    .bottom-dock {
+      position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+      z-index: 20; display: flex; align-items: center; gap: 7px;
+      padding: 7px 11px; border-radius: var(--radius-pill);
+      background: var(--ink-panel); border: 1px solid rgba(203,221,247,0.22);
+      box-shadow: 0 12px 36px rgba(0,0,0,0.48); backdrop-filter: blur(14px);
+      max-width: 96vw; overflow-x: auto; scrollbar-width: none;
+    }
+    .bottom-dock::-webkit-scrollbar { display: none; }
+    .dock-sep { width: 1px; height: 20px; background: rgba(255,255,255,0.14); flex-shrink: 0; }
+    .roster-strip { display: flex; align-items: center; gap: 6px; }
+    .roster-btn {
+      padding: 5px 11px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(203,221,247,0.18);
+      color: var(--text-sub); font-size: 12.5px;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .roster-btn:hover { border-color: var(--gold-soft); color: #fff; }
+    .roster-btn.active { border-color: var(--gold); background: rgba(244,201,122,0.2); color: var(--gold-bright); }
+    .roster-btn.has-voice { border-color: rgba(102,201,165,0.5); color: #ccf4e4; background: rgba(102,201,165,0.12); }
+
+    body.showcase-mode .teacher-only { display: none !important; }
+
+    .toast {
+      position: fixed; top: 114px; right: 20px; z-index: 65;
+      padding: 9px 14px; border-radius: var(--radius-md);
+      background: var(--ink-solid); border: 1px solid var(--gold-soft);
+      color: var(--gold-bright); font-size: 13px;
+      opacity: 0; transform: translateY(-6px); pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease; max-width: min(88vw, 440px);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 820px) {
+      .dome-readout { display: none; }
+      .form-2col { grid-template-columns: 1fr; }
+      .stage-card { bottom: 72px; padding: 14px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="webglWrap"></div>
+  <canvas id="hudCanvas" aria-label="360度写实海洋与真实星空穹顶"></canvas>
+
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-box">
+      <h2 data-i18n="dropTitle">松开鼠标，汇入全班星空</h2>
+      <p data-i18n="dropSub">支持拖入同学的星事卡文件</p>
+    </div>
+  </div>
+
+  <!-- Top Controls -->
+  <header class="top-bar">
+    <div class="top-left">
+      <div class="brand-pill">
+        <span class="brand-dot"></span>
+        <span class="brand-title" data-i18n="brandTitle">繁星 · 360° 班空</span>
+      </div>
+      <div class="stat-pill">
+        <span data-i18n="litPrefix">已亮</span> <strong id="litCount">0</strong> / 50
+        <span class="dome-readout" id="domeReadout">· 方位 215° 仰角 20°</span>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <label class="ctrl-pill">
+        <span data-i18n="darkSky">暗夜</span>
+        <input id="lightSlider" type="range" min="0" max="100" value="8" aria-label="Light pollution" />
+        <span data-i18n="cityGlow">光害</span>
+      </label>
+      <button class="btn-ghost astro-on" id="btnAstroToggle" type="button"></button>
+      <button class="btn-ghost" id="btnLatToggle" type="button"></button>
+      <button class="btn-ghost active" id="btnArtToggle" type="button"></button>
+      <button class="btn-ghost" id="btnPanorama" type="button"></button>
+      <button class="btn-ghost teacher-only" id="btnQrModal" type="button"></button>
+      <button class="btn-ghost teacher-only" id="btnWhisperInbox" type="button"></button>
+      <button class="btn-ghost teacher-only" id="btnImport" type="button"></button>
+      <button class="btn-ghost teacher-only" id="btnExportClass" type="button"></button>
+      <button class="btn-ghost teacher-only" id="btnLoadDemo8" type="button"></button>
+      <button class="btn-ghost" id="btnShowcaseMode" type="button"></button>
+      <button class="btn-ghost" id="btnSound" type="button"></button>
+      <button class="btn-ghost" id="btnLang" type="button">EN</button>
+      <button class="btn-ghost teacher-only" id="btnReset" type="button"></button>
+      <input id="fileImporter" type="file" accept=".json,.fanxing.json,.fanxing-class.json" multiple hidden />
+    </div>
+  </header>
+
+  <section class="hero-hint" id="heroHint">
+    <h1 class="hero-title" data-i18n="heroTitle">仰望繁星</h1>
+    <p class="hero-sub" data-i18n="heroSub">上下左右拖拽环顾月海与 360° 真实星空</p>
+  </section>
+
+  <!-- Free Star-Lighting Guide -->
+  <div class="guide-banner" id="guideBanner" role="status" aria-live="polite">
+    <span class="guide-step" id="guideStep"></span>
+    <span class="guide-text" id="guideText"></span>
+    <button class="guide-btn" id="btnUndoStar" type="button" data-i18n="undoStar">撤销上一颗</button>
+    <button class="guide-btn" id="btnClearStars" type="button" data-i18n="clearStars">重画</button>
+    <button class="guide-btn" id="btnCancelLight" type="button" data-i18n="cancel">取消</button>
+  </div>
+
+  <!-- Stage Card -->
+  <section class="stage-card" id="stageCard" aria-live="polite">
+    <!-- Stage 0: Name -> Stroke Tier -> Begin Free Lighting -->
+    <div id="panelStart" hidden>
+      <div class="card-head">
+        <div class="card-meta"><span class="star-tag" data-i18n="startTag">第 1 步 · 点亮星事卡</span></div>
+        <button class="card-close" id="btnCloseStart" type="button">×</button>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <input id="startNameInput" class="field-input" style="flex:1;min-width:180px;" type="text" maxlength="24" autocomplete="off" />
+        <select id="startManualTier" class="field-select" style="width:auto;" hidden>
+          <option value="4">1–5 画（4 颗星）</option>
+          <option value="5">6–7 画（5 颗星）</option>
+          <option value="6" selected>8–10 画（6 颗星）</option>
+          <option value="7">11–13 画（7 颗星）</option>
+          <option value="8">14 画+（8 颗星）</option>
+        </select>
+        <button class="btn-primary" id="btnBeginLighting" type="button" data-i18n="beginLight">开始点星</button>
+      </div>
+      <div id="startStrokeInfo" style="margin-top:9px;font-size:14px;color:var(--gold-bright);"></div>
+      <div id="startTierLegend" style="margin-top:6px;font-size:12px;color:var(--text-dim);"></div>
+      <div class="inline-error" id="startError" role="alert"></div>
+    </div>
+
+    <!-- Stage 2: Star Story Card (星事卡) Editor + Voice + Private Whisper -->
+    <div id="panelEdit" hidden>
+      <div class="card-head">
+        <div class="card-meta">
+          <span class="star-tag" id="editStarTag"></span>
+          <span class="sub-badge" id="editStrokeBadge"></span>
+        </div>
+        <button class="card-close" id="btnCloseEdit" type="button">×</button>
+      </div>
+
+      <div class="view-top" style="margin-bottom:10px;">
+        <div class="view-emblem"><img id="editEmblemImg" alt="constellation" /></div>
+        <div style="flex:1;" class="form-2col">
+          <div>
+            <label class="field-label" data-i18n="lblName">姓名</label>
+            <input id="editName" class="field-input" type="text" maxlength="24" autocomplete="off" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n="lblBirthday">生日日期</label>
+            <input id="editBirthday" class="field-input" type="date" />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-2col">
+        <div>
+          <label class="field-label" data-i18n="lblResidency">住宿生 / 通读生</label>
+          <div class="seg-group" id="editResidencyGroup">
+            <button type="button" class="seg-btn" data-val="boarding" data-i18n="optBoarding">住宿生</button>
+            <button type="button" class="seg-btn" data-val="day" data-i18n="optDay">通读生</button>
+          </div>
+        </div>
+        <div>
+          <label class="field-label" data-i18n="lblFood">喜欢吃的食物</label>
+          <input id="editFood" class="field-input" type="text" maxlength="40" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="form-2col">
+        <div>
+          <label class="field-label" data-i18n="lblHasFriend">班上有没有认识了朋友？</label>
+          <div class="seg-group" id="editFriendGroup">
+            <button type="button" class="seg-btn" data-val="yes" data-i18n="optYes">有</button>
+            <button type="button" class="seg-btn" data-val="no" data-i18n="optNo">还没有</button>
+          </div>
+        </div>
+        <div id="editFriendNameWrap">
+          <label class="field-label" data-i18n="lblFriendName">朋友的名字</label>
+          <input id="editFriendName" class="field-input" type="text" maxlength="32" autocomplete="off" />
+        </div>
+      </div>
+
+      <div style="margin-top:4px;">
+        <div class="sug-header">
+          <label class="field-label" style="margin:0;" data-i18n="lblAssoc">看到这个「星象」，首先联想到什么画面？或第一个名词／形容词／动词是？</label>
+          <button type="button" class="btn-secondary" id="btnNeedSug" style="padding:4px 11px;font-size:12px;" data-i18n="needSug">我需要建议</button>
+        </div>
+        <textarea id="editAssoc" class="field-textarea" maxlength="240"></textarea>
+        <div class="sug-drawer" id="editSugDrawer" hidden></div>
+      </div>
+
+      <!-- Voice Recording Controls -->
+      <div class="voice-box">
+        <div class="voice-top">
+          <div class="voice-controls">
+            <button class="btn-rec" id="btnRecStart" type="button"><span class="rec-dot" id="recDot"></span><span data-i18n="recStart">录音</span></button>
+            <button class="btn-secondary" id="btnRecPause" type="button" disabled data-i18n="recPause">暂停录音</button>
+            <button class="btn-primary" id="btnRecFinish" type="button" disabled style="padding:7px 12px;font-size:12.5px;" data-i18n="recDone">完成</button>
+            <button class="btn-danger" id="btnRecCancel" type="button" disabled data-i18n="recCancel">取消录音记录</button>
+          </div>
+          <div class="voice-meta">
+            <div class="meter-bars" id="editMeter"></div>
+            <span class="voice-timer" id="recTimer">00:00</span>
+          </div>
+        </div>
+        <div class="voice-status" id="recStatus"></div>
+        <div class="audio-player" id="editPreviewPlayer" hidden>
+          <button class="audio-play-btn" id="btnEditPreviewPlay" type="button" data-i18n="replayBtn">▶ 重播</button>
+          <input class="audio-progress" id="editPreviewRange" type="range" min="0" max="100" value="0" />
+          <span class="audio-time" id="editPreviewTime">00:00 / 00:00</span>
+        </div>
+      </div>
+
+      <!-- Private Whisper to Teacher -->
+      <div class="whisper-box">
+        <label class="field-label" style="color:var(--jade);" data-i18n="lblWhisper">对老师说悄悄话（仅老师可见，不会公开投影或上传公开页）</label>
+        <input id="editWhisper" class="field-input" type="text" maxlength="240" autocomplete="off" />
+      </div>
+
+      <div class="inline-error" id="editError" role="alert"></div>
+
+      <div class="card-actions">
+        <button class="btn-secondary" id="btnRelightStars" type="button" data-i18n="relightBtn">重新点亮星轨</button>
+        <div class="card-btn-group">
+          <button class="btn-secondary" id="btnExportOne" type="button" data-i18n="exportOneBtn">另存星事卡</button>
+          <button class="btn-primary" id="btnSaveStar" type="button" data-i18n="saveSkyBtn">汇入全班星空</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- View Public Student Star Story Card (Whisper is NEVER shown here!) -->
+    <div id="panelView" hidden>
+      <div class="card-head">
+        <div class="card-meta">
+          <span class="star-tag" id="viewStarTag"></span>
+          <span class="sub-badge" id="viewMetaBadge"></span>
+        </div>
+        <button class="card-close" id="btnCloseView" type="button">×</button>
+      </div>
+
+      <div class="view-top">
+        <div class="view-emblem"><img id="viewEmblemImg" alt="constellation" /></div>
+        <div>
+          <div class="view-name" id="viewName"></div>
+          <div class="view-sub" id="viewDesc"></div>
+        </div>
+      </div>
+
+      <div class="facts-grid" id="viewFacts"></div>
+
+      <div class="view-assoc" id="viewAssocBox" hidden>
+        <span class="view-assoc-label" data-i18n="assocTitle">星象联想</span>
+        <div id="viewAssocText"></div>
+      </div>
+
+      <div class="audio-player" id="viewAudioPlayer" hidden>
+        <button class="audio-play-btn" id="btnViewPlay" type="button" data-i18n="hearVoice">▶ 听见我的声音</button>
+        <input class="audio-progress" id="viewAudioRange" type="range" min="0" max="100" value="0" />
+        <span class="audio-time" id="viewAudioTime">00:00 / 00:00</span>
+      </div>
+
+      <div class="card-actions">
+        <div class="card-btn-group teacher-only">
+          <button class="btn-secondary" id="btnEditExisting" type="button" data-i18n="editVoiceBtn">编辑／录音</button>
+          <button class="btn-danger" id="btnDeleteExisting" type="button" data-i18n="removeBtn">移出</button>
+        </div>
+        <div class="card-btn-group">
+          <button class="btn-secondary" id="btnPrevStudent" type="button" data-i18n="prevBtn">上一位</button>
+          <button class="btn-primary" id="btnNextStudent" type="button" data-i18n="nextBtn">下一位</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bridge into Lesson 《繁星》 -->
+    <div id="panelBridge" hidden>
+      <div class="card-head">
+        <div class="card-meta"><span class="star-tag" data-i18n="bridgeTag">衔接课文 · 巴金《繁星》</span></div>
+        <button class="card-close" id="btnCloseBridge" type="button">×</button>
+      </div>
+      <div class="bridge-quote" data-i18n="bridgeQuote"></div>
+      <div class="rhetoric-pills" id="rhetoricPills">
+        <button class="rhetoric-pill active" data-fx="none" type="button" data-i18n="fxNone">360° 月海全景</button>
+        <button class="rhetoric-pill" data-fx="polaris" type="button" data-i18n="fxPolaris">北极星与北斗七星</button>
+        <button class="rhetoric-pill" data-fx="crux" type="button" data-i18n="fxCrux">南十字座</button>
+        <button class="rhetoric-pill" data-fx="orion" type="button" data-i18n="fxOrion">猎户座（天上巨人）</button>
+        <button class="rhetoric-pill" data-fx="firefly" type="button" data-i18n="fxFirefly">比喻：无数萤火虫飞舞</button>
+      </div>
+      <div class="rhetoric-note" id="rhetoricNote"></div>
+    </div>
+  </section>
+
+  <!-- Modal 1: Live QR Code + GitHub Sync -->
+  <div class="modal-backdrop" id="qrModal" hidden>
+    <div class="modal-box">
+      <div class="card-head">
+        <div class="card-meta">
+          <span class="star-tag" data-i18n="qrTitle">现场扫码 · 填写星事卡</span>
+          <span class="sub-badge" id="qrServerBadge"></span>
+        </div>
+        <button class="card-close" id="btnCloseQr" type="button">×</button>
+      </div>
+      <div class="seg-group" id="qrModeSwitch" style="margin-bottom:10px;">
+        <button type="button" class="seg-btn active" data-mode="live" data-i18n="qrModeLive">现场实时回收（免登录＋自动推 GitHub）</button>
+        <button type="button" class="seg-btn" data-mode="pages" data-i18n="qrModePages">GitHub Pages 公开网址</button>
+      </div>
+      <div class="qr-wrap">
+        <div class="qr-frame" id="qrContainer"></div>
+        <div class="qr-url" id="qrUrlText"></div>
+      </div>
+      <div class="card-actions" style="margin-top:8px;">
+        <span class="sub-badge" id="ghSyncStatus"></span>
+        <div class="card-btn-group">
+          <button class="btn-secondary" id="btnOpenCardTab" type="button" data-i18n="openCardTab">新标签打开星事卡</button>
+          <button class="btn-primary" id="btnSyncGithub" type="button" data-i18n="syncGithubBtn">立即同步到 GitHub</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Private Teacher Whisper Inbox (Protected, never public!) -->
+  <div class="modal-backdrop" id="whisperModal" hidden>
+    <div class="modal-box">
+      <div class="card-head">
+        <div class="card-meta">
+          <span class="star-tag" style="border-color:rgba(102,201,165,0.5);color:#bdf3de;" data-i18n="inboxTitle">老师私密悄悄话信箱</span>
+        </div>
+        <button class="card-close" id="btnCloseWhisper" type="button">×</button>
+      </div>
+
+      <div id="whisperLockView">
+        <p style="font-size:13.5px;color:var(--text-sub);margin-bottom:10px;" data-i18n="inboxLockHint">为保护学生隐私，请输入教师口令查看（默认：2026）</p>
+        <div style="display:flex;gap:8px;">
+          <input id="whisperPassInput" class="field-input" type="password" placeholder="2026" />
+          <button class="btn-primary" id="btnUnlockWhisper" type="button" data-i18n="unlockBtn">解锁查看</button>
+        </div>
+        <div class="inline-error" id="whisperPassErr"></div>
+      </div>
+
+      <div id="whisperListView" hidden>
+        <div id="whisperListContainer" style="max-height:52vh;overflow-y:auto;"></div>
+        <div class="card-actions">
+          <span class="sub-badge" data-i18n="inboxPrivacyNote">悄悄话仅存于本机私密档案，不会推送到公开 GitHub</span>
+          <button class="btn-secondary" id="btnLockWhisper" type="button" data-i18n="lockBtn">重新锁定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Dock -->
+  <nav class="bottom-dock" aria-label="Classroom Dock">
+    <button class="btn-primary teacher-only" id="btnNewStudent" type="button" data-i18n="newStuBtn">＋ 点亮新同学</button>
+    <span class="dock-sep teacher-only"></span>
+    <div class="roster-strip" id="rosterStrip"></div>
+    <span class="dock-sep"></span>
+    <button class="btn-secondary" id="btnBridge" type="button" data-i18n="bridgeBtn">进入《繁星》</button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./vendor/qrcode.js"></script>
+  <script type="module">
+    import * as THREE from "./vendor/three.module.min.js";
+    import { Water } from "./vendor/Water.js";
+    import {
+      PATTERNS, PATTERN_MAP, DOME_SLOTS,
+      analyzeNameStars, assignUniquePattern, buildCandidatePatch,
+      formatDuration, eqToHorizontalVec, playChime, createVoiceRecorder, hashString
+    } from "./assets/shared_data.js";
+
+    const GITHUB_PAGES_BASE = "https://lee666eel-commits.github.io/fanxing-sky";
+
+    /* =========================================================
+     * 1. Bilingual i18n Dictionary (中文 / English)
+     * ========================================================= */
+    const I18N = {
+      zh: {
+        brandTitle: "繁星 · 360° 班空",
+        litPrefix: "已亮",
+        darkSky: "暗夜", cityGlow: "光害",
+        astroOn: "真实星图：开", astroOff: "真实星图：关",
+        artOn: "星象图：开", artOff: "星象图：关",
+        panorama: "360° 巡航",
+        qrBtn: "现场二维码",
+        inboxBtn: "悄悄话",
+        importBtn: "导入星事卡",
+        exportBtn: "导出班空",
+        demo8Btn: "载入8示范",
+        showcaseOn: "退出纯净展示", showcaseOff: "纯净展示",
+        soundOn: "星音：开", soundOff: "星音：关",
+        resetBtn: "清空",
+        heroTitle: "仰望繁星",
+        heroSub: "上下左右拖拽环顾月海与 360° 真实星空",
+        dropTitle: "松开鼠标，汇入全班星空",
+        dropSub: "支持拖入同学的星事卡文件",
+        undoStar: "撤销上一颗", clearStars: "重画", cancel: "取消",
+        startTag: "第 1 步 · 点亮星事卡",
+        startPlaceholder: "输入同学姓名",
+        beginLight: "开始点星",
+        tierLegend: "姓氏笔画分五档：1–5画=4颗 · 6–7画=5颗 · 8–10画=6颗 · 11–13画=7颗 · 14画+=8颗",
+        lblName: "姓名", lblBirthday: "生日日期",
+        lblResidency: "住宿生 / 通读生", optBoarding: "住宿生", optDay: "通读生",
+        lblFood: "喜欢吃的食物", foodPh: "例如：椰浆饭、炒粿条、草莓蛋糕",
+        lblHasFriend: "班上有没有认识了朋友？", optYes: "有", optNo: "还没有",
+        lblFriendName: "朋友的名字", friendPh: "写下朋友名字",
+        lblAssoc: "看到这个「星象」，首先联想到什么画面？或第一个名词／形容词／动词是？",
+        assocPh: "写下你想到的画面或词语",
+        needSug: "我需要建议", hideSug: "收起建议",
+        sugNoun: "名词", sugAdj: "形容词", sugVerb: "动词", sugScene: "画面",
+        recStart: "录音", recPause: "暂停录音", recResume: "继续录音", recDone: "完成", recCancel: "取消录音记录",
+        replayBtn: "▶ 重播", pausePlayBtn: "⏸ 暂停", hearVoice: "▶ 听见我的声音",
+        lblWhisper: "对老师说悄悄话（仅老师可见，不会公开投影或上传公开页）",
+        whisperPh: "想悄悄告诉老师的事（选填）",
+        relightBtn: "重新点亮星轨", exportOneBtn: "另存星事卡", saveSkyBtn: "汇入全班星空",
+        assocTitle: "星象联想", editVoiceBtn: "编辑／录音", removeBtn: "移出", prevBtn: "上一位", nextBtn: "下一位",
+        newStuBtn: "＋ 点亮新同学", bridgeBtn: "进入《繁星》",
+        bridgeTag: "衔接课文 · 巴金《繁星》",
+        bridgeQuote: "离开熟悉的华小与家人住进宿舍，刚面对陌生夜空时会感到不安；当我们一颗一颗点亮并认出彼此的名字与声音，辽阔的繁星就成了亲切的朋友。1927 年远赴法国留学的巴金，也是在海上这样仰望星空的。",
+        fxNone: "360° 月海全景", fxPolaris: "北极星与北斗七星", fxCrux: "南十字座", fxOrion: "猎户座（天上巨人）", fxFirefly: "比喻：无数萤火虫飞舞",
+        qrTitle: "现场扫码 · 填写星事卡",
+        qrModeLive: "现场实时回收（免登录＋自动推 GitHub）",
+        qrModePages: "GitHub Pages 公开网址",
+        openCardTab: "新标签打开星事卡", syncGithubBtn: "立即同步到 GitHub",
+        inboxTitle: "老师私密悄悄话信箱",
+        inboxLockHint: "为保护学生隐私，请输入教师口令查看（默认：2026）",
+        unlockBtn: "解锁查看", lockBtn: "重新锁定",
+        inboxPrivacyNote: "悄悄话仅存于本机私密档案，不会推送到公开 GitHub",
+        emptyRoster: "尚无星事卡",
+        emptyWhispers: "目前还没有收到悄悄话。",
+        moonLabel: "月球",
+        cardinals: ["北 N", "东 E", "南 S", "西 W"],
+        azAlt: (az, alt) => `· 方位 ${az}° 仰角 ${alt}°`,
+        starsUnit: (n) => `${n} 颗星`,
+        errName: "请输入姓名",
+        errRecOpen: "请先点击「完成」或「取消录音记录」",
+        errPass: "口令不正确",
+        msgCancelled: "已取消录音记录",
+        msgRecording: "录音中", msgPaused: "已暂停",
+        msgMicUnavail: "请通过「点我启动课堂星空.bat」打开以启用麦克风",
+        msgMicDenied: "无法启用麦克风，请检查浏览器录音权限",
+        factBday: "生日", factFood: "喜欢吃", factFriend: "认识的朋友", factNoFriend: "正在认识新朋友",
+        latScs: "纬度：南海 12°N", latSitiawan: "纬度：实兆远 4.2°N",
+        rhetNotes: {
+          none: "<strong>真实海夜：</strong>当前星空按 Yale BSC5 真实星表与精确球面天文学渲染，拖动即可看见真实月海与星辰。",
+          polaris: "<strong>北极星与北斗七星：</strong>正北方向由北斗七星勺口（天璇→天枢）延伸五倍即指向北极星（α UMi），航海时用来辨认正北。",
+          crux: "<strong>南十字座（Crux）：</strong>位于正南低空，赤纬 -57° 至 -63°，在马来西亚与南海航线上清晰可见，是南半球航海指路星群。",
+          orion: "<strong>猎户座（天上巨人）：</strong>《繁星》第 4 段写「四颗明亮的星是头……三颗星是腰带……那个巨人还在跑呢！」——镜头正对真实猎户座。",
+          firefly: "<strong>比喻：</strong>「渐渐地我的眼睛模糊了，我好像看见无数萤火虫在我的周围飞舞。」"
+        }
+      },
+      en: {
+        brandTitle: "Starry Sky · 360° Class Dome",
+        litPrefix: "Lit",
+        darkSky: "Dark", cityGlow: "Glow",
+        astroOn: "Real Sky: ON", astroOff: "Real Sky: OFF",
+        artOn: "Art: ON", artOff: "Art: OFF",
+        panorama: "360° Orbit",
+        qrBtn: "Live QR",
+        inboxBtn: "Whispers",
+        importBtn: "Import Cards",
+        exportBtn: "Export Class",
+        demo8Btn: "Load 8 Demo",
+        showcaseOn: "Exit Showcase", showcaseOff: "Showcase Mode",
+        soundOn: "Chime: ON", soundOff: "Chime: OFF",
+        resetBtn: "Reset",
+        heroTitle: "STARRY SKY",
+        heroSub: "Drag to explore the moonlit ocean & astronomically accurate 360° night sky",
+        dropTitle: "Drop Star Story Cards into the Class Sky",
+        dropSub: "Supports student .fanxing.json files",
+        undoStar: "Undo Star", clearStars: "Redraw", cancel: "Cancel",
+        startTag: "Step 1 · Light Your Star Story Card",
+        startPlaceholder: "Enter student name",
+        beginLight: "Start Lighting",
+        tierLegend: "5 Tiers (4–8 stars): Chinese surname strokes or name length",
+        lblName: "Name", lblBirthday: "Birthday",
+        lblResidency: "Boarding / Day Student", optBoarding: "Boarding", optDay: "Day Student",
+        lblFood: "Favorite Food", foodPh: "e.g. Nasi Lemak, Ramen, Mango",
+        lblHasFriend: "Made a friend in class yet?", optYes: "Yes", optNo: "Not yet",
+        lblFriendName: "Friend's Name", friendPh: "Enter friend's name",
+        lblAssoc: "Looking at your constellation, what scene or first noun / adjective / verb comes to mind?",
+        assocPh: "Write the scene or words you think of",
+        needSug: "Need Suggestions", hideSug: "Hide Suggestions",
+        sugNoun: "Nouns", sugAdj: "Adjectives", sugVerb: "Verbs", sugScene: "Scenes",
+        recStart: "Record", recPause: "Pause", recResume: "Resume", recDone: "Done", recCancel: "Clear Recording",
+        replayBtn: "▶ Replay", pausePlayBtn: "⏸ Pause", hearVoice: "▶ Hear My Voice",
+        lblWhisper: "Whisper to Teacher (Private: never projected publicly or pushed to public GitHub)",
+        whisperPh: "Anything you'd like to share privately with your teacher",
+        relightBtn: "Redraw Stars", exportOneBtn: "Save Card File", saveSkyBtn: "Add to Class Sky",
+        assocTitle: "First Association", editVoiceBtn: "Edit / Record", removeBtn: "Remove", prevBtn: "Prev", nextBtn: "Next",
+        newStuBtn: "＋ Light New Student", bridgeBtn: "To Essay 《繁星》",
+        bridgeTag: "Lesson Bridge · Ba Jin's Starry Sky",
+        bridgeQuote: "Leaving home for a new boarding school can feel unfamiliar at first—until we light each star and recognize one another's names and voices. In 1927, Ba Jin gazed at this same sea sky on his voyage to France and felt stars become friends.",
+        fxNone: "360° Moonlit Sea", fxPolaris: "Polaris & Big Dipper", fxCrux: "Southern Cross", fxOrion: "Orion (Sky Giant)", fxFirefly: "Simile: Fireflies",
+        qrTitle: "Scan QR · Star Story Card",
+        qrModeLive: "Live Local Collection (No Login + GitHub Sync)",
+        qrModePages: "Public GitHub Pages URL",
+        openCardTab: "Open Card in New Tab", syncGithubBtn: "Sync to GitHub Now",
+        inboxTitle: "Private Teacher Whisper Inbox",
+        inboxLockHint: "Enter teacher passcode to protect student privacy (default: 2026)",
+        unlockBtn: "Unlock", lockBtn: "Lock Again",
+        inboxPrivacyNote: "Whispers are stored strictly in private local storage and never pushed to public GitHub.",
+        emptyRoster: "No Star Story Cards yet",
+        emptyWhispers: "No private whispers yet.",
+        moonLabel: "Moon",
+        cardinals: ["N 北", "E 东", "S 南", "W 西"],
+        azAlt: (az, alt) => `· Az ${az}° Alt ${alt}°`,
+        starsUnit: (n) => `${n} stars`,
+        errName: "Please enter a name",
+        errRecOpen: "Please click Done or Clear Recording first",
+        errPass: "Incorrect passcode",
+        msgCancelled: "Recording cleared",
+        msgRecording: "Recording", msgPaused: "Paused",
+        msgMicUnavail: "Launch via local server for microphone recording",
+        msgMicDenied: "Microphone permission unavailable",
+        factBday: "Birthday", factFood: "Fav Food", factFriend: "Friend", factNoFriend: "Making new friends",
+        latScs: "Sky: S. China Sea 12°N", latSitiawan: "Sky: Sitiawan 4.2°N",
+        rhetNotes: {
+          none: "<strong>Real Night Sky:</strong> Rendered from Yale BSC5 bright star catalog with accurate spherical astronomy over a dynamic moonlit 3D ocean.",
+          polaris: "<strong>Polaris & Big Dipper:</strong> Extend the Big Dipper's pointer stars (Merak → Dubhe) 5× north to locate Polaris (α UMi) due North.",
+          crux: "<strong>Southern Cross (Crux):</strong> Visible above the southern sea horizon from Malaysia & South China Sea (Dec -57° to -63°).",
+          orion: "<strong>Orion (The Sky Giant):</strong> Ba Jin describes seeing the running giant in the night sea sky—aligned to Orion's real J2000 stars.",
+          firefly: "<strong>Simile:</strong> \"Gradually my eyes blurred, and I seemed to see countless fireflies dancing around me.\""
+        }
+      }
+    };
+
+    /* =========================================================
+     * 2. Application State & Private Local Storage (IndexedDB + Server Sync)
+     * ========================================================= */
+    const state = {
+      lang: localStorage.getItem("fanxing_lang") || "zh",
+      students: [],
+      localWhispers: {}, // id -> { name, text, time } kept strictly private in localStorage/server private file
+      stageMode: "idle", // idle | start | lighting | edit | view | bridge
+      activeDraft: null,
+      viewingId: null,
+      showAstro: true,
+      showArt: true,
+      latPreset: "scs", // 'scs' (12°N) | 'sitiawan' (4.21°N)
+      panorama: false,
+      showcaseMode: false,
+      rhetoricFx: "none",
+      lightPollution: 0.08,
+      soundOn: true,
+      serverOnline: false,
+      serverInfo: null,
+      serverWhisperCount: 0,
+      qrMode: "live",
+      whisperUnlocked: false,
+      particles: [],
+      ripples: [],
+      astroData: null,
+      astroCache: null
+    };
+
+    const tStr = (key) => (I18N[state.lang] && I18N[state.lang][key]) || I18N.zh[key] || key;
+    const patName = (p) => (state.lang === "en" ? p.nameEn : p.nameZh);
+    const patDesc = (p) => (state.lang === "en" ? p.descEn : p.descZh);
+
+    // Preload SVG sprites lazily
+    const SPRITES = {};
+    function loadSprite(pid) {
+      if (SPRITES[pid]) return SPRITES[pid];
+      const pat = PATTERN_MAP[pid];
+      if (!pat) return null;
+      const img = new Image();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(pat.svg);
+      SPRITES[pid] = img;
+      return img;
+    }
+
+    // IndexedDB for public cards (supports 50 students + audio seamlessly)
+    const DB_NAME = "FanXingSkyDB_v4";
+    const STORE = "cards";
+    let dbP = null;
+    function openDB() {
+      if (dbP) return dbP;
+      dbP = new Promise((res) => {
+        if (!window.indexedDB) { res(null); return; }
+        const r = indexedDB.open(DB_NAME, 1);
+        r.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+        };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+      });
+      return dbP;
+    }
+    async function dbLoadAll() {
+      const db = await openDB();
+      if (!db) return [];
+      return new Promise((res) => {
+        const req = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = () => res([]);
+      });
+    }
+    async function dbPut(stu) {
+      // STRICT PRIVACY: Strip any whisper property before writing to public card store!
+      const clean = { ...stu };
+      delete clean.whisper;
+      const db = await openDB();
+      if (!db) return;
+      return new Promise((res) => {
+        const tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).put(clean);
+        tx.oncomplete = () => res();
+        tx.onerror = () => res();
+      });
+    }
+    async function dbDelete(id) {
+      const db = await openDB();
+      if (!db) return;
+      return new Promise((res) => {
+        const tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = () => res();
+        tx.onerror = () => res();
+      });
+    }
+    async function dbClear() {
+      const db = await openDB();
+      if (!db) return;
+      return new Promise((res) => {
+        const tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).clear();
+        tx.oncomplete = () => res();
+        tx.onerror = () => res();
+      });
+    }
+
+    function loadLocalWhispers() {
+      try {
+        const raw = localStorage.getItem("fanxing_private_whispers_v4");
+        if (raw) state.localWhispers = JSON.parse(raw) || {};
+      } catch (_) {}
+    }
+    function saveLocalWhisper(id, name, text) {
+      if (!text || !text.trim()) return;
+      state.localWhispers[id] = { id, name, text: text.trim(), time: new Date().toLocaleString() };
+      try { localStorage.setItem("fanxing_private_whispers_v4", JSON.stringify(state.localWhispers)); } catch (_) {}
+    }
+
+    /* =========================================================
+     * 3. Three.js Realistic Moonlit Ocean + NASA LRO 3D Moon + Real BSC5 Starfield
+     * ========================================================= */
+    const webglWrap = document.getElementById("webglWrap");
+    const hudCanvas = document.getElementById("hudCanvas");
+    const hudCtx = hudCanvas.getContext("2d");
+
+    let W = window.innerWidth, H = window.innerHeight;
+    let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x030814, 0.00014);
+
+    const threeCam = new THREE.PerspectiveCamera(56, W / H, 0.5, 16000);
+    threeCam.position.set(0, 5.2, 0);
+
+    let renderer = null;
+    let water = null;
+    let skyDomeMat = null;
+    let starPoints = null;
+    let starMat = null;
+    let moonGroup = null;
+    let moonDir = new THREE.Vector3();
+
+    // Place Moon over SW ocean (Azimuth 224°, Altitude 23°) so it frames cleanly to the right of the opening title while casting a bright silver shimmer trail across the night waves!
+    const MOON_AZ = (224 * Math.PI) / 180;
+    const MOON_ALT = (23 * Math.PI) / 180;
+    moonDir.set(
+      Math.cos(MOON_ALT) * Math.sin(MOON_AZ),
+      Math.sin(MOON_ALT),
+      -Math.cos(MOON_ALT) * Math.cos(MOON_AZ)
+    ).normalize();
+
+    function initThreeScene() {
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(DPR);
+        renderer.setSize(W, H);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        webglWrap.appendChild(renderer.domElement);
+      } catch (e) {
+        console.warn("WebGL unavailable, fallback canvas active", e);
+        return;
+      }
+
+      // 1) Atmospheric Night Sky Dome Shader (deep midnight indigo zenith + maritime horizon + lunar atmospheric glow)
+      const skyGeo = new THREE.SphereGeometry(9500, 48, 32);
+      skyDomeMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          uMoonDir: { value: moonDir.clone() },
+          uLP: { value: state.lightPollution }
+        },
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uMoonDir;
+          uniform float uLP;
+          varying vec3 vDir;
+          void main() {
+            vec3 d = normalize(vDir);
+            float h = clamp(d.y, 0.0, 1.0);
+            vec3 zenith = mix(vec3(0.002, 0.006, 0.022), vec3(0.04, 0.07, 0.14), uLP);
+            vec3 midSky = mix(vec3(0.007, 0.018, 0.052), vec3(0.09, 0.12, 0.21), uLP);
+            vec3 horizon = mix(vec3(0.020, 0.042, 0.092), vec3(0.24, 0.20, 0.18), uLP);
+            vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.24, h));
+            col = mix(col, zenith, smoothstep(0.20, 0.85, h));
+
+            // Realistic lunar atmospheric Rayleigh/Mie scatter halo
+            float moonDot = max(dot(d, normalize(uMoonDir)), 0.0);
+            col += vec3(0.22, 0.30, 0.46) * pow(moonDot, 26.0) * 0.36;
+            col += vec3(0.48, 0.58, 0.78) * pow(moonDot, 180.0) * 0.48;
+
+            // Subtle Milky Way galactic band glow (fades with light pollution)
+            vec3 galPole = normalize(vec3(-0.35, 0.42, 0.84));
+            float galDist = abs(dot(d, galPole));
+            float mw = exp(-galDist * galDist * 18.0) * smoothstep(0.03, 0.26, h) * (1.0 - uLP * 0.9);
+            col += vec3(0.032, 0.048, 0.085) * mw;
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      scene.add(new THREE.Mesh(skyGeo, skyDomeMat));
+
+      // 2) Real NASA LRO 3D Moon (Public Domain texture + waxing gibbous front-right lunar regolith shader + soft corona)
+      const texLoader = new THREE.TextureLoader();
+      moonGroup = new THREE.Group();
+      const moonPos = moonDir.clone().multiplyScalar(3200);
+      moonGroup.position.copy(moonPos);
+
+      const moonTex = texLoader.load("./assets/moon_lroc_1k.jpg");
+      moonTex.colorSpace = THREE.SRGBColorSpace;
+      const toViewer = moonDir.clone().negate().normalize();
+      const moonRight = new THREE.Vector3().crossVectors(moonDir, new THREE.Vector3(0, 1, 0)).normalize();
+      const moonUp = new THREE.Vector3().crossVectors(moonRight, moonDir).normalize();
+      // Waxing gibbous (~85% sunlit from front-right-upper side relative to Earth observer!)
+      const lunarSunDir = toViewer.clone().multiplyScalar(0.80)
+        .addScaledVector(moonRight, 0.54)
+        .addScaledVector(moonUp, 0.25)
+        .normalize();
+
+      const moonGeo = new THREE.SphereGeometry(92, 48, 48);
+      const moonMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uMoonMap: { value: moonTex },
+          uSunDir: { value: lunarSunDir }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vWorldNormal;
+          void main() {
+            vUv = uv;
+            vWorldNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uMoonMap;
+          uniform vec3 uSunDir;
+          varying vec2 vUv;
+          varying vec3 vWorldNormal;
+          void main() {
+            vec3 albedo = texture2D(uMoonMap, vUv).rgb;
+            vec3 N = normalize(vWorldNormal);
+            float ndotl = dot(N, normalize(uSunDir));
+            // Lunar regolith reflectance (Lommel-Seeliger-like flat sunlit limb + crisp terminator + faint earthshine)
+            float lit = smoothstep(-0.08, 0.14, ndotl) * pow(max(ndotl, 0.0), 0.52);
+            vec3 sunlit = albedo * vec3(1.16, 1.13, 1.05) * (0.045 + 1.48 * lit);
+            vec3 earthshine = albedo * vec3(0.032, 0.048, 0.082) * (1.0 - lit);
+            gl_FragColor = vec4(sunlit + earthshine, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `
+      });
+      const moonMesh = new THREE.Mesh(moonGeo, moonMat);
+      moonMesh.rotation.y = -1.25; // Show familiar Mare Tranquillitatis / Tycho near-side!
+      moonGroup.add(moonMesh);
+
+      // Soft lunar glow halo sprite
+      const haloCanvas = document.createElement("canvas");
+      haloCanvas.width = 256; haloCanvas.height = 256;
+      const hctx = haloCanvas.getContext("2d");
+      const hg = hctx.createRadialGradient(128, 128, 30, 128, 128, 128);
+      hg.addColorStop(0, "rgba(232, 240, 255, 0.42)");
+      hg.addColorStop(0.38, "rgba(176, 204, 245, 0.16)");
+      hg.addColorStop(1, "rgba(176, 204, 245, 0)");
+      hctx.fillStyle = hg;
+      hctx.fillRect(0, 0, 256, 256);
+      const haloSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(haloCanvas),
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      haloSprite.scale.set(460, 460, 1);
+      moonGroup.add(haloSprite);
+      scene.add(moonGroup);
+
+      // 3) Realistic 3D Ocean Surface using Three.js official Water.js (MIT) + nocturnal moonlit shimmer!
+      const waterNormals = texLoader.load("./assets/waternormals.jpg", (t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      });
+      const waterGeo = new THREE.PlaneGeometry(14000, 14000);
+      water = new Water(waterGeo, {
+        textureWidth: 512,
+        textureHeight: 512,
+        waterNormals,
+        sunDirection: moonDir.clone(),
+        sunColor: 0xc2d8f8,
+        waterColor: 0x020816,
+        distortionScale: 3.2,
+        fog: true
+      });
+      water.rotation.x = -Math.PI / 2;
+      water.position.y = 0;
+      if (water.material.uniforms.size) water.material.uniforms.size.value = 2.1;
+      scene.add(water);
+    }
+
+    // Build real 2,740-star Yale BSC5 WebGL point cloud for current observer latitude/LST
+    function rebuildAstronomicalStarfield() {
+      if (!state.astroData) return;
+      const preset = state.astroData.presets[state.latPreset] || state.astroData.presets.scs;
+      const { lat, lst } = preset;
+
+      // Cache horizontal vectors for all asterisms & named stars
+      const asterisms = state.astroData.asterisms.map((a) => ({
+        ...a,
+        vecs: a.pts.map(([ra, dec]) => eqToHorizontalVec(ra, dec, lat, lst)),
+        labelVec: eqToHorizontalVec(a.labelPos[0], a.labelPos[1], lat, lst),
+        pointerVecs: a.pointer ? a.pointer.map(([ra, dec]) => eqToHorizontalVec(ra, dec, lat, lst)) : null
+      }));
+      const namedStars = state.astroData.namedStars.map((ns) => ({
+        ...ns,
+        vec: eqToHorizontalVec(ns.ra, ns.dec, lat, lst)
+      }));
+      state.astroCache = { asterisms, namedStars, preset };
+
+      if (!renderer) return;
+      if (starPoints) {
+        scene.remove(starPoints);
+        starPoints.geometry.dispose();
+        starMat.dispose();
+      }
+
+      const stars = state.astroData.stars;
+      const count = stars.length;
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const mags = new Float32Array(count);
+      const phases = new Float32Array(count);
+      const tmpColor = new THREE.Color();
+
+      const R = 5200;
+      for (let i = 0; i < count; i++) {
+        const [ra, dec, vmag, hex] = stars[i];
+        const v = eqToHorizontalVec(ra, dec, lat, lst);
+        positions[i * 3] = v.x * R;
+        positions[i * 3 + 1] = v.y * R;
+        positions[i * 3 + 2] = v.z * R;
+        tmpColor.set(hex);
+        colors[i * 3] = tmpColor.r;
+        colors[i * 3 + 1] = tmpColor.g;
+        colors[i * 3 + 2] = tmpColor.b;
+        mags[i] = vmag;
+        phases[i] = (i * 1.6180339) % 6.28318;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute("aColor", new THREE.BufferAttribute(colors, 3));
+      geo.setAttribute("aMag", new THREE.BufferAttribute(mags, 1));
+      geo.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
+
+      starMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 },
+          uLP: { value: state.lightPollution },
+          uPixelRatio: { value: DPR }
+        },
+        vertexShader: `
+          attribute vec3 aColor;
+          attribute float aMag;
+          attribute float aPhase;
+          uniform float uTime;
+          uniform float uLP;
+          uniform float uPixelRatio;
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * mv;
+            // Below sea horizon -> hide
+            float above = smoothstep(-0.015, 0.03, normalize(position).y);
+            // Realistic magnitude-to-size & visibility under light pollution
+            float cutoff = mix(6.0, 2.2, uLP);
+            float vis = smoothstep(cutoff + 0.5, cutoff - 1.4, aMag);
+            float bright = clamp((5.8 - aMag) / 5.4, 0.18, 1.55);
+            float twinkle = 0.84 + 0.16 * sin(uTime * (1.3 + fract(aPhase) * 2.2) + aPhase * 6.0);
+            gl_PointSize = clamp((2.4 + pow(bright, 1.5) * 8.2) * uPixelRatio, 2.2, 20.0);
+            vColor = mix(aColor, vec3(1.0), 0.28);
+            vAlpha = above * vis * clamp(0.30 + bright * 0.76, 0.28, 1.0) * twinkle;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            if (vAlpha < 0.01) discard;
+            float d = length(gl_PointCoord - vec2(0.5));
+            if (d > 0.5) discard;
+            float core = exp(-d * d * 14.0);
+            float halo = exp(-d * d * 4.2) * 0.52;
+            gl_FragColor = vec4(vColor * (1.45 * core + halo * 0.95), clamp((core + halo) * vAlpha, 0.0, 1.0));
+          }
+        `
+      });
+
+      starPoints = new THREE.Points(geo, starMat);
+      scene.add(starPoints);
+    }
+
+    initThreeScene();
+
+    /* =========================================================
+     * 4. Camera Orientation (Synced identically between Three.js & 2D HUD)
+     *    Convention: yaw = Azimuth (0 = North/-Z, +90° = East/+X, 180° = South/+Z, 270° = West/-X)
+     *    pitch = Elevation (-0.12 to +1.38 rad)
+     * ========================================================= */
+    const cameraCtrl = {
+      yaw: (210 * Math.PI) / 180, // Start facing moonlit night sea (Moon gleams upper-right, zero overlap with title!)
+      pitch: 0.20,
+      fov: 56,
+      targetYaw: (210 * Math.PI) / 180,
+      targetPitch: 0.20,
+      targetFov: 56,
+      dragging: false,
+      dragMoved: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    function azAltToVec3(az, alt) {
+      const ca = Math.cos(alt);
+      return new THREE.Vector3(ca * Math.sin(az), Math.sin(alt), -ca * Math.cos(az));
+    }
+
+    function shortestAngleDiff(from, to) {
+      let diff = (to - from) % (Math.PI * 2);
+      if (diff > Math.PI) diff -= Math.PI * 2;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return diff;
+    }
+
+    function flyToAzAlt(az, alt, fov = 48) {
+      cameraCtrl.targetYaw = cameraCtrl.yaw + shortestAngleDiff(cameraCtrl.yaw, az);
+      cameraCtrl.targetPitch = Math.max(-0.10, Math.min(1.38, alt));
+      cameraCtrl.targetFov = fov;
+    }
+
+    const _projV = new THREE.Vector3();
+    function projectUnitVec(vx, vy, vz) {
+      _projV.set(vx * 3000, vy * 3000, vz * 3000);
+      // Verify in front of camera
+      const forward = azAltToVec3(cameraCtrl.yaw, cameraCtrl.pitch);
+      const dot = vx * forward.x + vy * forward.y + vz * forward.z;
+      if (dot <= 0.08) return null;
+      _projV.project(threeCam);
+      return {
+        x: (_projV.x * 0.5 + 0.5) * W,
+        y: (-_projV.y * 0.5 + 0.5) * H,
+        dot
+      };
+    }
+
+    function getTangentBasisAzAlt(az, alt) {
+      const center = azAltToVec3(az, alt);
+      const right = new THREE.Vector3(Math.cos(az), 0, Math.sin(az)).normalize();
+      const up = new THREE.Vector3().crossVectors(right, center).normalize();
+      // Check up.y > 0
+      if (up.y < 0) up.negate();
+      return { center, right, up };
+    }
+
+    const ANG_RADIUS = 0.132;
+    const SVG_UNIT_PX = (100 / 130) * 256;
+
+    function localToUnitVec(az, alt, nx, ny, radius = ANG_RADIUS) {
+      const { center, right, up } = getTangentBasisAzAlt(az, alt);
+      const v = center.clone()
+        .addScaledVector(right, nx * radius)
+        .addScaledVector(up, -ny * radius)
+        .normalize();
+      return v;
+    }
+
+    function screenToLocalTangent(sx, sy, slotAz, slotAlt) {
+      const ndc = new THREE.Vector3((sx / W) * 2 - 1, -(sy / H) * 2 + 1, 0.5);
+      ndc.unproject(threeCam);
+      const dir = ndc.sub(threeCam.position).normalize();
+      const { center, right, up } = getTangentBasisAzAlt(slotAz, slotAlt);
+      const dotC = dir.dot(center);
+      if (dotC <= 0.2) return null;
+      const tVec = dir.clone().multiplyScalar(1 / dotC).sub(center);
+      const nx = tVec.dot(right) / ANG_RADIUS;
+      const ny = -tVec.dot(up) / ANG_RADIUS;
+      if (Math.hypot(nx, ny) > 1.55) return null;
+      return [
+        Number(Math.max(-0.94, Math.min(0.94, nx)).toFixed(3)),
+        Number(Math.max(-0.94, Math.min(0.94, ny)).toFixed(3))
+      ];
+    }
+
+    function resizeAll() {
+      W = window.innerWidth; H = window.innerHeight;
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      hudCanvas.width = Math.floor(W * DPR);
+      hudCanvas.height = Math.floor(H * DPR);
+      hudCanvas.style.width = W + "px";
+      hudCanvas.style.height = H + "px";
+      hudCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      threeCam.aspect = W / H;
+      threeCam.updateProjectionMatrix();
+      if (renderer) renderer.setSize(W, H);
+      if (starMat) starMat.uniforms.uPixelRatio.value = DPR;
+    }
+    window.addEventListener("resize", resizeAll);
+    resizeAll();
+
+    /* =========================================================
+     * 5. DOM References & Voice/UI Helpers
+     * ========================================================= */
+    const elLitCount = document.getElementById("litCount");
+    const elDomeReadout = document.getElementById("domeReadout");
+    const elHeroHint = document.getElementById("heroHint");
+    const elGuideBanner = document.getElementById("guideBanner");
+    const elGuideStep = document.getElementById("guideStep");
+    const elGuideText = document.getElementById("guideText");
+    const elStageCard = document.getElementById("stageCard");
+    const elPanelStart = document.getElementById("panelStart");
+    const elPanelEdit = document.getElementById("panelEdit");
+    const elPanelView = document.getElementById("panelView");
+    const elPanelBridge = document.getElementById("panelBridge");
+
+    const elStartNameInput = document.getElementById("startNameInput");
+    const elStartManualTier = document.getElementById("startManualTier");
+    const elStartStrokeInfo = document.getElementById("startStrokeInfo");
+    const elStartTierLegend = document.getElementById("startTierLegend");
+    const elStartError = document.getElementById("startError");
+
+    const elEditStarTag = document.getElementById("editStarTag");
+    const elEditStrokeBadge = document.getElementById("editStrokeBadge");
+    const elEditEmblemImg = document.getElementById("editEmblemImg");
+    const elEditName = document.getElementById("editName");
+    const elEditBirthday = document.getElementById("editBirthday");
+    const elEditResidencyGroup = document.getElementById("editResidencyGroup");
+    const elEditFood = document.getElementById("editFood");
+    const elEditFriendGroup = document.getElementById("editFriendGroup");
+    const elEditFriendNameWrap = document.getElementById("editFriendNameWrap");
+    const elEditFriendName = document.getElementById("editFriendName");
+    const elEditAssoc = document.getElementById("editAssoc");
+    const elBtnNeedSug = document.getElementById("btnNeedSug");
+    const elEditSugDrawer = document.getElementById("editSugDrawer");
+    const elEditWhisper = document.getElementById("editWhisper");
+    const elEditError = document.getElementById("editError");
+
+    const elRecDot = document.getElementById("recDot");
+    const elRecTimer = document.getElementById("recTimer");
+    const elRecStatus = document.getElementById("recStatus");
+    const elBtnRecStart = document.getElementById("btnRecStart");
+    const elBtnRecPause = document.getElementById("btnRecPause");
+    const elBtnRecFinish = document.getElementById("btnRecFinish");
+    const elBtnRecCancel = document.getElementById("btnRecCancel");
+    const elEditMeter = document.getElementById("editMeter");
+    const elEditPreviewPlayer = document.getElementById("editPreviewPlayer");
+    const elBtnEditPreviewPlay = document.getElementById("btnEditPreviewPlay");
+    const elEditPreviewRange = document.getElementById("editPreviewRange");
+    const elEditPreviewTime = document.getElementById("editPreviewTime");
+
+    const elViewStarTag = document.getElementById("viewStarTag");
+    const elViewMetaBadge = document.getElementById("viewMetaBadge");
+    const elViewEmblemImg = document.getElementById("viewEmblemImg");
+    const elViewName = document.getElementById("viewName");
+    const elViewDesc = document.getElementById("viewDesc");
+    const elViewFacts = document.getElementById("viewFacts");
+    const elViewAssocBox = document.getElementById("viewAssocBox");
+    const elViewAssocText = document.getElementById("viewAssocText");
+    const elViewAudioPlayer = document.getElementById("viewAudioPlayer");
+    const elBtnViewPlay = document.getElementById("btnViewPlay");
+    const elViewAudioRange = document.getElementById("viewAudioRange");
+    const elViewAudioTime = document.getElementById("viewAudioTime");
+
+    const elRosterStrip = document.getElementById("rosterStrip");
+    const elBtnAstroToggle = document.getElementById("btnAstroToggle");
+    const elBtnLatToggle = document.getElementById("btnLatToggle");
+    const elBtnArtToggle = document.getElementById("btnArtToggle");
+    const elBtnPanorama = document.getElementById("btnPanorama");
+    const elBtnQrModal = document.getElementById("btnQrModal");
+    const elBtnWhisperInbox = document.getElementById("btnWhisperInbox");
+    const elBtnShowcaseMode = document.getElementById("btnShowcaseMode");
+    const elBtnSound = document.getElementById("btnSound");
+    const elBtnLang = document.getElementById("btnLang");
+    const elLightSlider = document.getElementById("lightSlider");
+    const elToast = document.getElementById("toast");
+    const elFileImporter = document.getElementById("fileImporter");
+    const elDropOverlay = document.getElementById("dropOverlay");
+
+    const elQrModal = document.getElementById("qrModal");
+    const elQrContainer = document.getElementById("qrContainer");
+    const elQrUrlText = document.getElementById("qrUrlText");
+    const elQrServerBadge = document.getElementById("qrServerBadge");
+    const elGhSyncStatus = document.getElementById("ghSyncStatus");
+    const elQrModeSwitch = document.getElementById("qrModeSwitch");
+
+    const elWhisperModal = document.getElementById("whisperModal");
+    const elWhisperLockView = document.getElementById("whisperLockView");
+    const elWhisperListView = document.getElementById("whisperListView");
+    const elWhisperPassInput = document.getElementById("whisperPassInput");
+    const elWhisperPassErr = document.getElementById("whisperPassErr");
+    const elWhisperListContainer = document.getElementById("whisperListContainer");
+
+    const elRhetoricPills = document.getElementById("rhetoricPills");
+    const elRhetoricNote = document.getElementById("rhetoricNote");
+
+    elEditMeter.innerHTML = Array.from({ length: 12 }, () => "<span></span>").join("");
+    const meterSpans = Array.from(elEditMeter.querySelectorAll("span"));
+
+    let toastTimer = null;
+    function showToast(msg) {
+      elToast.textContent = msg;
+      elToast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => elToast.classList.remove("show"), 2800);
+    }
+
+    // Audio playback
+    let activeAudioEl = null;
+    function stopAllAudio() {
+      if (activeAudioEl) { activeAudioEl.pause(); activeAudioEl.currentTime = 0; activeAudioEl = null; }
+      elBtnEditPreviewPlay.textContent = tStr("replayBtn");
+      elBtnViewPlay.textContent = tStr("hearVoice");
+    }
+
+    function bindAudioPlayer(audioObj, playBtn, rangeEl, timeEl, idleKey) {
+      stopAllAudio();
+      rangeEl.value = 0;
+      const totalDur = audioObj.durationSec || 0;
+      timeEl.textContent = `00:00 / ${formatDuration(totalDur)}`;
+      playBtn.textContent = tStr(idleKey);
+      const audioEl = new Audio(audioObj.dataUrl);
+      audioEl.preload = "metadata";
+      audioEl.addEventListener("loadedmetadata", () => {
+        const d = isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : totalDur;
+        timeEl.textContent = `00:00 / ${formatDuration(d)}`;
+      });
+      audioEl.addEventListener("timeupdate", () => {
+        const d = isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : Math.max(0.1, totalDur);
+        rangeEl.value = Math.min(100, Math.round((audioEl.currentTime / d) * 100));
+        timeEl.textContent = `${formatDuration(audioEl.currentTime)} / ${formatDuration(d)}`;
+      });
+      audioEl.addEventListener("ended", () => { playBtn.textContent = tStr(idleKey); rangeEl.value = 0; });
+      playBtn.onclick = () => {
+        if (activeAudioEl && activeAudioEl !== audioEl) {
+          activeAudioEl.pause();
+          elBtnEditPreviewPlay.textContent = tStr("replayBtn");
+          elBtnViewPlay.textContent = tStr("hearVoice");
+        }
+        if (audioEl.paused) {
+          activeAudioEl = audioEl;
+          audioEl.play().then(() => { playBtn.textContent = tStr("pausePlayBtn"); }).catch(() => {});
+        } else {
+          audioEl.pause();
+          playBtn.textContent = tStr(idleKey);
+        }
+      };
+      rangeEl.oninput = () => {
+        const d = isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : totalDur;
+        if (d > 0) audioEl.currentTime = (Number(rangeEl.value) / 100) * d;
+      };
+    }
+
+    const recorder = createVoiceRecorder({
+      onMeter: (bars) => bars.forEach((v, i) => {
+        if (meterSpans[i]) meterSpans[i].style.height = `${Math.max(4, Math.round(v * 18))}px`;
+      }),
+      onStateChange: ({ status, elapsedSec, audio, messageKey }) => {
+        elRecTimer.textContent = formatDuration(elapsedSec);
+        const msgMap = {
+          recording: tStr("msgRecording"), paused: tStr("msgPaused"),
+          cancelled: tStr("msgCancelled"), mic_unavailable: tStr("msgMicUnavail"), mic_denied: tStr("msgMicDenied")
+        };
+        elRecStatus.textContent = msgMap[messageKey] || "";
+        elRecDot.classList.toggle("pulsing", status === "recording");
+        elBtnRecStart.disabled = status === "recording" || status === "paused";
+        elBtnRecPause.disabled = !(status === "recording" || status === "paused");
+        elBtnRecPause.textContent = status === "paused" ? tStr("recResume") : tStr("recPause");
+        elBtnRecFinish.disabled = !(status === "recording" || status === "paused");
+        elBtnRecCancel.disabled = status === "idle" && !audio;
+        if (status === "recorded" && audio && audio.dataUrl) {
+          elEditError.textContent = "";
+          elEditPreviewPlayer.hidden = false;
+          bindAudioPlayer(audio, elBtnEditPreviewPlay, elEditPreviewRange, elEditPreviewTime, "replayBtn");
+        } else {
+          if (status === "idle") elEditError.textContent = "";
+          elEditPreviewPlayer.hidden = true;
+          stopAllAudio();
+        }
+      }
+    });
+
+    /* =========================================================
+     * 6. Bilingual UI Application
+     * ========================================================= */
+    function applyLanguage() {
+      document.documentElement.lang = state.lang === "en" ? "en" : "zh-Hans";
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const k = el.getAttribute("data-i18n");
+        if (I18N[state.lang][k]) el.textContent = I18N[state.lang][k];
+      });
+      elBtnLang.textContent = state.lang === "en" ? "中文" : "EN";
+      elBtnAstroToggle.textContent = state.showAstro ? tStr("astroOn") : tStr("astroOff");
+      elBtnLatToggle.textContent = state.latPreset === "scs" ? tStr("latScs") : tStr("latSitiawan");
+      elBtnArtToggle.textContent = state.showArt ? tStr("artOn") : tStr("artOff");
+      elBtnPanorama.textContent = tStr("panorama");
+      elBtnQrModal.textContent = tStr("qrBtn");
+      elBtnWhisperInbox.textContent = `${tStr("inboxBtn")} (${Math.max(state.serverWhisperCount || 0, Object.keys(state.localWhispers).length)})`;
+      document.getElementById("btnImport").textContent = tStr("importBtn");
+      document.getElementById("btnExportClass").textContent = tStr("exportBtn");
+      document.getElementById("btnLoadDemo8").textContent = tStr("demo8Btn");
+      elBtnShowcaseMode.textContent = state.showcaseMode ? tStr("showcaseOn") : tStr("showcaseOff");
+      elBtnSound.textContent = state.soundOn ? tStr("soundOn") : tStr("soundOff");
+      document.getElementById("btnReset").textContent = tStr("resetBtn");
+
+      elStartNameInput.placeholder = tStr("startPlaceholder");
+      elStartTierLegend.textContent = tStr("tierLegend");
+      elEditFood.placeholder = tStr("foodPh");
+      elEditFriendName.placeholder = tStr("friendPh");
+      elEditAssoc.placeholder = tStr("assocPh");
+      elEditWhisper.placeholder = tStr("whisperPh");
+      elBtnNeedSug.textContent = elEditSugDrawer.hidden ? tStr("needSug") : tStr("hideSug");
+
+      if (state.stageMode === "bridge") {
+        elRhetoricNote.innerHTML = I18N[state.lang].rhetNotes[state.rhetoricFx] || "";
+      }
+      if (state.stageMode === "view" && state.viewingId) {
+        viewStudent(state.viewingId, false);
+      }
+      if (state.stageMode === "edit" && state.activeDraft) {
+        renderSuggestionDrawer(state.activeDraft.patternId);
+      }
+      updateGuideBanner();
+      renderRoster();
+      if (!elQrModal.hidden) renderQrModal();
+    }
+
+    function getUsedPatternIds(excludeId = null) {
+      const s = new Set();
+      state.students.forEach((stu) => { if (stu.id !== excludeId && stu.patternId) s.add(stu.patternId); });
+      return s;
+    }
+
+    function findFreeSlotIndex(preferred = null) {
+      const used = new Set(state.students.map((s) => s.slotIndex));
+      if (preferred !== null && preferred >= 0 && preferred < DOME_SLOTS.length && !used.has(preferred)) return preferred;
+      for (let i = 0; i < DOME_SLOTS.length; i++) if (!used.has(i)) return i;
+      return state.students.length % DOME_SLOTS.length;
+    }
+
+    /* =========================================================
+     * 7. On-Demand "我需要建议 / Need Suggestions" Drawer
+     * ========================================================= */
+    function renderSuggestionDrawer(patternId) {
+      const pat = PATTERN_MAP[patternId] || PATTERNS[0];
+      const sug = pat.sug;
+      const isEn = state.lang === "en";
+      const rows = [
+        { cat: tStr("sugNoun"), items: isEn ? sug.nounEn : sug.nounZh },
+        { cat: tStr("sugAdj"), items: isEn ? sug.adjEn : sug.adjZh },
+        { cat: tStr("sugVerb"), items: isEn ? sug.verbEn : sug.verbZh },
+        { cat: tStr("sugScene"), items: isEn ? sug.sceneEn : sug.sceneZh }
+      ];
+      elEditSugDrawer.innerHTML = "";
+      rows.forEach((row) => {
+        const div = document.createElement("div");
+        div.className = "sug-row";
+        const lbl = document.createElement("span");
+        lbl.className = "sug-cat";
+        lbl.textContent = row.cat;
+        div.appendChild(lbl);
+        row.items.forEach((word) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sug-chip";
+          btn.textContent = word;
+          btn.addEventListener("click", () => {
+            const cur = elEditAssoc.value.trim();
+            const sep = cur ? (isEn ? ", " : "、") : "";
+            elEditAssoc.value = cur + sep + word;
+            elEditAssoc.focus();
+          });
+          div.appendChild(btn);
+        });
+        elEditSugDrawer.appendChild(div);
+      });
+    }
+
+    elBtnNeedSug.addEventListener("click", () => {
+      elEditSugDrawer.hidden = !elEditSugDrawer.hidden;
+      elBtnNeedSug.textContent = elEditSugDrawer.hidden ? tStr("needSug") : tStr("hideSug");
+    });
+
+    // Segmented button groups inside editor
+    let draftResidency = "";
+    let draftHasFriend = "";
+    function setSegVal(groupEl, val) {
+      groupEl.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.val === val));
+    }
+    elEditResidencyGroup.addEventListener("click", (e) => {
+      const b = e.target.closest(".seg-btn");
+      if (!b) return;
+      draftResidency = b.dataset.val;
+      setSegVal(elEditResidencyGroup, draftResidency);
+    });
+    elEditFriendGroup.addEventListener("click", (e) => {
+      const b = e.target.closest(".seg-btn");
+      if (!b) return;
+      draftHasFriend = b.dataset.val;
+      setSegVal(elEditFriendGroup, draftHasFriend);
+      elEditFriendNameWrap.hidden = draftHasFriend !== "yes";
+    });
+
+    /* =========================================================
+     * 8. Stage & Student Card Workflows
+     * ========================================================= */
+    function hideStageCard() {
+      stopAllAudio();
+      recorder.cancelSilent();
+      elStageCard.classList.remove("visible");
+      elPanelStart.hidden = true;
+      elPanelEdit.hidden = true;
+      elPanelView.hidden = true;
+      elPanelBridge.hidden = true;
+    }
+
+    function showPanel(mode) {
+      elPanelStart.hidden = mode !== "start";
+      elPanelEdit.hidden = mode !== "edit";
+      elPanelView.hidden = mode !== "view";
+      elPanelBridge.hidden = mode !== "bridge";
+      elStageCard.classList.add("visible");
+    }
+
+    function updateGuideBanner() {
+      hudCanvas.classList.toggle("free-lighting", state.stageMode === "lighting");
+      if (state.stageMode === "lighting" && state.activeDraft) {
+        const done = state.activeDraft.points.length;
+        const total = state.activeDraft.starCount;
+        elGuideStep.textContent = state.lang === "en"
+          ? `${state.activeDraft.name} · Lit ${done} / ${total} stars`
+          : `${state.activeDraft.name} · 已点亮 ${done} / ${total} 颗星`;
+        elGuideText.textContent = state.lang === "en"
+          ? `Click ${total} stars in any order you like`
+          : `在夜空里自由点亮 ${total} 颗星（顺序由你定）`;
+        elGuideBanner.classList.add("visible");
+      } else {
+        elGuideBanner.classList.remove("visible");
+      }
+    }
+
+    function renderRoster() {
+      elLitCount.textContent = String(state.students.length);
+      elBtnWhisperInbox.textContent = `${tStr("inboxBtn")} (${Math.max(state.serverWhisperCount || 0, Object.keys(state.localWhispers).length)})`;
+      elRosterStrip.innerHTML = "";
+      if (!state.students.length) {
+        const sp = document.createElement("span");
+        sp.className = "sub-badge";
+        sp.textContent = tStr("emptyRoster");
+        elRosterStrip.appendChild(sp);
+        return;
+      }
+      state.students.forEach((stu) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "roster-btn";
+        if (stu.audio && stu.audio.dataUrl) btn.classList.add("has-voice");
+        if (state.viewingId === stu.id && state.stageMode === "view") btn.classList.add("active");
+        btn.textContent = `${stu.audio && stu.audio.dataUrl ? "🔊" : "★"} ${stu.name}`;
+        btn.addEventListener("click", () => viewStudent(stu.id));
+        elRosterStrip.appendChild(btn);
+      });
+    }
+
+    function updateStartStrokePreview() {
+      const info = analyzeNameStars(elStartNameInput.value);
+      elStartError.textContent = "";
+      if (!info) { elStartStrokeInfo.textContent = ""; elStartManualTier.hidden = true; return; }
+      if (info.known) {
+        elStartManualTier.hidden = true;
+        if (info.mode === "cjk") {
+          elStartStrokeInfo.textContent = state.lang === "en"
+            ? `Surname "${info.surname}" (${info.strokes} strokes) → ${info.stars} stars ⭐`
+            : `姓「${info.surname}」${info.strokes} 画 → 自由点亮 ${info.stars} 颗星 ⭐`;
+        } else {
+          elStartStrokeInfo.textContent = state.lang === "en"
+            ? `"${info.surname}" (${info.strokes} letters) → ${info.stars} stars ⭐`
+            : `「${info.surname}」${info.strokes} 字母 → 自由点亮 ${info.stars} 颗星 ⭐`;
+        }
+      } else {
+        elStartManualTier.hidden = false;
+        const m = Number(elStartManualTier.value);
+        elStartStrokeInfo.textContent = `姓「${info.surname}」→ ${m} 颗星 ⭐`;
+      }
+    }
+
+    function openStartPanel() {
+      if (state.students.length >= PATTERNS.length) { showToast("50 / 50"); return; }
+      elHeroHint.classList.add("hidden");
+      hideStageCard();
+      state.panorama = false; state.rhetoricFx = "none"; elBtnPanorama.classList.remove("active");
+      state.activeDraft = null; state.viewingId = null; state.stageMode = "start";
+      updateGuideBanner();
+      elStartNameInput.value = ""; elStartStrokeInfo.textContent = ""; elStartManualTier.hidden = true; elStartError.textContent = "";
+      showPanel("start");
+      setTimeout(() => elStartNameInput.focus(), 50);
+    }
+
+    function beginFreeLighting() {
+      const name = elStartNameInput.value.trim();
+      if (!name) { elStartError.textContent = tStr("errName"); elStartNameInput.focus(); return; }
+      const info = analyzeNameStars(name);
+      const starCount = info.known ? info.stars : Number(elStartManualTier.value);
+      const slotIndex = findFreeSlotIndex();
+      const slot = DOME_SLOTS[slotIndex];
+      state.activeDraft = {
+        id: "stu_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        slotIndex, name, surname: info.surname, strokes: info.strokes, starCount,
+        candidates: buildCandidatePatch(slotIndex + Date.now() % 97),
+        points: [], patternId: null, editingExistingId: null
+      };
+      hideStageCard();
+      state.stageMode = "lighting";
+      flyToAzAlt(slot.yaw, Math.max(0.16, slot.pitch - 0.02), 38);
+      updateGuideBanner();
+    }
+
+    function spawnBurst(sx, sy) {
+      state.ripples.push({ x: sx, y: sy, r: 8, alpha: 0.92 });
+      for (let i = 0; i < 16; i++) {
+        const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.25;
+        const spd = 1.2 + Math.random() * 2.8;
+        state.particles.push({ x: sx, y: sy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 1.6 + Math.random() * 2.2, alpha: 1 });
+      }
+    }
+
+    function addFreeStarPoint(nx, ny, screenPos) {
+      const d = state.activeDraft;
+      if (state.stageMode !== "lighting" || !d || d.points.length >= d.starCount) return;
+      if (d.points.some(([px, py]) => Math.hypot(px - nx, py - ny) < 0.08)) return;
+      d.points.push([nx, ny]);
+      playChime(d.points.length - 1, false, state.soundOn);
+      if (screenPos) spawnBurst(screenPos.x, screenPos.y);
+      updateGuideBanner();
+
+      if (d.points.length === d.starCount) {
+        const used = getUsedPatternIds(d.editingExistingId);
+        const { pattern } = assignUniquePattern(d.name, d.points, used, d.patternId);
+        if (!pattern) return;
+        d.patternId = pattern.id;
+        loadSprite(pattern.id);
+        playChime(0, true, state.soundOn);
+        const slot = DOME_SLOTS[d.slotIndex];
+        flyToAzAlt(slot.yaw, Math.max(0.05, slot.pitch - 0.16), 46);
+        setTimeout(() => {
+          if (state.stageMode === "lighting" && state.activeDraft === d) {
+            openEditCard(d.editingExistingId ? state.students.find((s) => s.id === d.editingExistingId) : null);
+          }
+        }, 480);
+      }
+    }
+
+    function openEditCard(existing = null) {
+      const d = state.activeDraft;
+      if (!d) return;
+      const pat = PATTERN_MAP[d.patternId] || PATTERNS[0];
+      state.stageMode = "edit";
+      updateGuideBanner();
+
+      elEditStarTag.textContent = `★ ${patName(pat)}`;
+      elEditStrokeBadge.textContent = tStr("starsUnit")(d.starCount);
+      elEditEmblemImg.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(pat.svg);
+      elEditName.value = existing ? existing.name : d.name;
+      elEditBirthday.value = existing ? (existing.birthday || "") : "";
+      draftResidency = existing ? (existing.residency || "") : "";
+      setSegVal(elEditResidencyGroup, draftResidency);
+      elEditFood.value = existing ? (existing.favoriteFood || "") : "";
+      draftHasFriend = existing ? (existing.hasFriend || "") : "";
+      setSegVal(elEditFriendGroup, draftHasFriend);
+      elEditFriendNameWrap.hidden = draftHasFriend !== "yes";
+      elEditFriendName.value = existing ? (existing.friendName || "") : "";
+      elEditAssoc.value = existing ? (existing.association || existing.intro || "") : "";
+      elEditSugDrawer.hidden = true;
+      elBtnNeedSug.textContent = tStr("needSug");
+      renderSuggestionDrawer(pat.id);
+
+      const existingWhisper = existing && state.localWhispers[existing.id] ? state.localWhispers[existing.id].text : "";
+      elEditWhisper.value = existingWhisper;
+      elEditError.textContent = "";
+      recorder.loadExisting(existing ? existing.audio : null);
+
+      showPanel("edit");
+    }
+
+    function viewStudent(stuId, shouldFly = true) {
+      const stu = state.students.find((s) => s.id === stuId);
+      if (!stu) return;
+      elHeroHint.classList.add("hidden");
+      hideStageCard();
+      state.panorama = false; state.rhetoricFx = "none"; elBtnPanorama.classList.remove("active");
+      state.activeDraft = null; state.viewingId = stu.id; state.stageMode = "view";
+      updateGuideBanner();
+
+      const slot = DOME_SLOTS[stu.slotIndex % DOME_SLOTS.length];
+      const pat = PATTERN_MAP[stu.patternId] || PATTERNS[0];
+      if (shouldFly) flyToAzAlt(slot.yaw, Math.max(0.05, slot.pitch - 0.16), 46);
+
+      elViewStarTag.textContent = `★ ${patName(pat)}`;
+      elViewMetaBadge.textContent = tStr("starsUnit")(stu.starCount || (stu.points ? stu.points.length : 5));
+      elViewEmblemImg.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(pat.svg);
+      elViewName.textContent = stu.name;
+      elViewDesc.textContent = patDesc(pat);
+
+      // Build concise structured Star Story Card facts (NEVER includes whisper!)
+      const facts = [];
+      if (stu.residency === "boarding") facts.push(`<div class="fact-pill">${tStr("optBoarding")}</div>`);
+      else if (stu.residency === "day") facts.push(`<div class="fact-pill">${tStr("optDay")}</div>`);
+      if (stu.birthday) facts.push(`<div class="fact-pill"><span>${tStr("factBday")}</span>${stu.birthday}</div>`);
+      if (stu.favoriteFood) facts.push(`<div class="fact-pill"><span>${tStr("factFood")}</span>${escapeHtml(stu.favoriteFood)}</div>`);
+      if (stu.hasFriend === "yes" && stu.friendName) facts.push(`<div class="fact-pill"><span>${tStr("factFriend")}</span>${escapeHtml(stu.friendName)}</div>`);
+      else if (stu.hasFriend === "no") facts.push(`<div class="fact-pill">${tStr("factNoFriend")}</div>`);
+      elViewFacts.innerHTML = facts.join("");
+
+      const assocText = (stu.association || stu.intro || "").trim();
+      elViewAssocBox.hidden = !assocText;
+      elViewAssocText.textContent = assocText;
+
+      if (stu.audio && stu.audio.dataUrl) {
+        elViewAudioPlayer.hidden = false;
+        bindAudioPlayer(stu.audio, elBtnViewPlay, elViewAudioRange, elViewAudioTime, "hearVoice");
+      } else {
+        elViewAudioPlayer.hidden = true;
+      }
+
+      showPanel("view");
+      renderRoster();
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    }
+
+    async function saveDraftToClassSky(alsoDownloadSingle = false) {
+      const d = state.activeDraft;
+      if (!d) return;
+      if (recorder.getStatus() === "recording" || recorder.getStatus() === "paused") {
+        elEditError.textContent = tStr("errRecOpen"); return;
+      }
+      const name = elEditName.value.trim();
+      if (!name) { elEditError.textContent = tStr("errName"); elEditName.focus(); return; }
+      const used = getUsedPatternIds(d.editingExistingId);
+      const { pattern } = assignUniquePattern(name, d.points, used, d.patternId);
+      if (!pattern) return;
+
+      const stuId = d.editingExistingId || d.id;
+      const publicCard = {
+        format: "fanxing-star-story-card",
+        version: 4,
+        id: stuId,
+        slotIndex: d.slotIndex,
+        name,
+        surname: d.surname,
+        strokes: d.strokes,
+        starCount: d.starCount,
+        points: d.points,
+        patternId: pattern.id,
+        patternNameZh: pattern.nameZh,
+        patternNameEn: pattern.nameEn,
+        birthday: elEditBirthday.value || "",
+        residency: draftResidency,
+        favoriteFood: elEditFood.value.trim(),
+        hasFriend: draftHasFriend,
+        friendName: draftHasFriend === "yes" ? elEditFriendName.value.trim() : "",
+        association: elEditAssoc.value.trim(),
+        audio: recorder.getAudio(),
+        createdAt: new Date().toISOString()
+      };
+
+      // Strictly isolate private whisper from public card!
+      const whisperText = elEditWhisper.value.trim();
+      if (whisperText) saveLocalWhisper(stuId, name, whisperText);
+
+      const idx = state.students.findIndex((s) => s.id === stuId);
+      if (idx >= 0) state.students[idx] = publicCard;
+      else state.students.push(publicCard);
+      await dbPut(publicCard);
+
+      // If running with local live server, push directly to server too (server isolates whisper + syncs GitHub!)
+      if (state.serverOnline) {
+        try {
+          await fetch("/api/submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...publicCard, whisper: whisperText })
+          });
+        } catch (_) {}
+      }
+
+      if (alsoDownloadSingle) {
+        // Never include private whisper in public download unless user explicitly wants private backup
+        downloadJsonFile(publicCard, `${name}_星事卡.fanxing.json`);
+      }
+
+      const slot = DOME_SLOTS[publicCard.slotIndex % DOME_SLOTS.length];
+      hideStageCard();
+      state.activeDraft = null;
+      state.stageMode = "idle";
+      renderRoster();
+      flyToAzAlt(slot.yaw + 0.18, Math.min(1.1, slot.pitch + 0.04), 56);
+      showToast(`${name} · ${patName(pattern)}`);
+    }
+
+    function downloadJsonFile(obj, filename) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* =========================================================
+     * 9. File Import (Single Star Story Cards + Class Archives, with Hard Uniqueness & Whisper Isolation!)
+     * ========================================================= */
+    async function importJsonFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      let imported = 0, reassigned = 0, lastId = null;
+
+      for (const f of files) {
+        try {
+          const data = JSON.parse(await f.text());
+          if (!data || typeof data !== "object") continue;
+          const cards = [];
+          if ((data.format === "fanxing-star-story-card" || data.format === "fanxing-star-card") && typeof data.name === "string" && data.name.trim()) {
+            cards.push(data);
+          } else if (data.format === "fanxing-class-archive" && Array.isArray(data.students)) {
+            data.students.forEach((s) => { if (s && typeof s.name === "string" && s.name.trim()) cards.push(s); });
+          } else { continue; }
+
+          for (const card of cards) {
+            const name = card.name.trim();
+            const existingIdx = state.students.findIndex((s) => s.id === card.id);
+            const existingId = existingIdx >= 0 ? state.students[existingIdx].id : null;
+            const used = getUsedPatternIds(existingId);
+            const info = analyzeNameStars(name);
+            const pts = Array.isArray(card.points) && card.points.length >= 4
+              ? card.points.slice(0, 8)
+              : buildCandidatePatch(hashString(name) % 997).slice(0, info ? info.stars : 6);
+            const pref = card.patternId && PATTERN_MAP[card.patternId] ? card.patternId : null;
+            const { pattern, reassigned: didRe } = assignUniquePattern(name, pts, used, pref);
+            if (!pattern) continue;
+            if (didRe && pref) reassigned++;
+
+            const cleanAudio = card.audio && typeof card.audio.dataUrl === "string" && card.audio.dataUrl.startsWith("data:audio/")
+              ? { mimeType: card.audio.mimeType || "audio/webm", durationSec: Number(card.audio.durationSec) || 0, dataUrl: card.audio.dataUrl }
+              : null;
+
+            const stuId = card.id || ("imp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+            // Isolate private whisper if present inside imported student file
+            if (typeof card.whisper === "string" && card.whisper.trim()) {
+              saveLocalWhisper(stuId, name, card.whisper.trim());
+            }
+
+            const rec = {
+              format: "fanxing-star-story-card",
+              version: 4,
+              id: stuId,
+              slotIndex: existingIdx >= 0 ? state.students[existingIdx].slotIndex : findFreeSlotIndex(typeof card.slotIndex === "number" ? card.slotIndex : null),
+              name,
+              surname: card.surname || (info ? info.surname : name.slice(0, 1)),
+              strokes: typeof card.strokes === "number" ? card.strokes : (info ? info.strokes : null),
+              starCount: pts.length,
+              points: pts,
+              patternId: pattern.id,
+              patternNameZh: pattern.nameZh,
+              patternNameEn: pattern.nameEn,
+              birthday: card.birthday || "",
+              residency: card.residency || "",
+              favoriteFood: card.favoriteFood || "",
+              hasFriend: card.hasFriend || "",
+              friendName: card.friendName || "",
+              association: (card.association || card.intro || "").trim(),
+              audio: cleanAudio,
+              createdAt: card.createdAt || new Date().toISOString()
+            };
+            loadSprite(rec.patternId);
+            if (existingIdx >= 0) state.students[existingIdx] = rec;
+            else state.students.push(rec);
+            await dbPut(rec);
+            imported++;
+            lastId = rec.id;
+          }
+        } catch (_) {}
+      }
+
+      renderRoster();
+      if (imported > 0) {
+        elHeroHint.classList.add("hidden");
+        playChime(0, true, state.soundOn);
+        if (imported === 1 && lastId) viewStudent(lastId);
+        else enterPanorama();
+        showToast(state.lang === "en"
+          ? `Imported ${imported} card(s)${reassigned ? ` (${reassigned} auto-deduplicated)` : ""}`
+          : `已汇入 ${imported} 份星事卡${reassigned ? `（${reassigned} 份撞图已重配唯一星象）` : ""}`);
+      } else {
+        showToast(state.lang === "en" ? "Invalid card file" : "未识别到有效的星事卡文件");
+      }
+    }
+
+    /* =========================================================
+     * 10. 8 Demo Presets (exact 8 names, stroke-accurate stars, 8 unique patterns)
+     * ========================================================= */
+    function organicPts(count, seedVal) {
+      let s = seedVal >>> 0;
+      const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+      return Array.from({ length: count }, (_, i) => {
+        const a = (i / count) * Math.PI * 2 + (r() - 0.5) * 0.65;
+        const rad = 0.34 + r() * 0.42;
+        return [Number((Math.cos(a) * rad).toFixed(3)), Number((Math.sin(a) * rad).toFixed(3))];
+      });
+    }
+
+    const DEMO_8 = [
+      ["demo_linzice",       0, "林子策", "p01_sailboat",   "boarding", "椰浆饭", "yes", "黄冠铭", "一艘亮着灯的小船在安静的大海航行"],
+      ["demo_weilili",       1, "魏丽丽", "p31_chime",      "day",      "抹茶蛋糕", "yes", "杨秀珍", "轻盈的、叮当响的风铃"],
+      ["demo_liaolihua",     2, "廖丽华", "p02_lighthouse", "boarding", "炒粿条", "no",  "",       "守望海岸的暖光灯塔"],
+      ["demo_yangxiuzhen",   3, "杨秀珍", "p21_leaf",       "day",      "芒果冰", "yes", "魏丽丽", "清新的新芽在夜风里舒展"],
+      ["demo_huangguanming", 4, "黄冠铭", "p33_crown",      "boarding", "鸡饭",   "yes", "林子策", "闪耀的星芒与勇气"],
+      ["demo_lijiacheng",    5, "李佳城", "p34_bridge",     "day",      "咖喱面", "no",  "",       "把两岸连在一起的石拱桥"],
+      ["demo_chenminrou",    6, "陈敏柔", "p35_feather",    "boarding", "红豆冰", "yes", "陈明芬", "柔和的羽毛飘在云端"],
+      ["demo_chenmingfen",   7, "陈明芬", "p41_orion",      "boarding", "烤吐司", "yes", "陈敏柔", "在海上夜空奔跑的天上巨人"]
+    ];
+
+    async function loadDemo8() {
+      elHeroHint.classList.add("hidden");
+      hideStageCard();
+      for (let i = 0; i < DEMO_8.length; i++) {
+        const [id, slotIndex, name, pid, residency, food, hasFriend, friendName, assoc] = DEMO_8[i];
+        const info = analyzeNameStars(name);
+        const existingIdx = state.students.findIndex((s) => s.id === id);
+        const used = getUsedPatternIds(existingIdx >= 0 ? id : null);
+        const pts = organicPts(info.stars, 2000 + i * 7919);
+        const { pattern } = assignUniquePattern(name, pts, used, pid);
+        if (!pattern) continue;
+        const rec = {
+          format: "fanxing-star-story-card", version: 4, id,
+          slotIndex: existingIdx >= 0 ? state.students[existingIdx].slotIndex : findFreeSlotIndex(slotIndex),
+          name, surname: info.surname, strokes: info.strokes, starCount: info.stars,
+          points: pts, patternId: pattern.id, patternNameZh: pattern.nameZh, patternNameEn: pattern.nameEn,
+          birthday: "", residency, favoriteFood: food, hasFriend, friendName, association: assoc,
+          audio: existingIdx >= 0 ? state.students[existingIdx].audio : null,
+          createdAt: new Date().toISOString()
+        };
+        loadSprite(rec.patternId);
+        if (existingIdx >= 0) state.students[existingIdx] = rec;
+        else state.students.push(rec);
+        await dbPut(rec);
+      }
+      playChime(0, true, state.soundOn);
+      enterPanorama();
+      renderRoster();
+    }
+
+    function enterPanorama() {
+      elHeroHint.classList.add("hidden");
+      hideStageCard();
+      state.stageMode = "idle"; state.activeDraft = null; state.viewingId = null; state.rhetoricFx = "none";
+      state.panorama = true; elBtnPanorama.classList.add("active");
+      cameraCtrl.targetFov = 58;
+      updateGuideBanner(); renderRoster();
+    }
+
+    /* =========================================================
+     * 11. Live Server Polling & GitHub Sync + QR Code Modal + Private Whisper Inbox
+     * ========================================================= */
+    async function pollLiveServer() {
+      try {
+        const infoRes = await fetch("/api/info", { cache: "no-store" });
+        if (!infoRes.ok) return;
+        const info = await infoRes.json();
+        state.serverOnline = true;
+        state.serverInfo = info;
+        elBtnQrModal.classList.add("live-dot");
+
+        const cardsRes = await fetch("/api/cards", { cache: "no-store" });
+        if (cardsRes.ok) {
+          const payload = await cardsRes.json();
+          if (Array.isArray(payload.students)) {
+            let changed = false;
+            payload.students.forEach((srvCard) => {
+              const localIdx = state.students.findIndex((s) => s.id === srvCard.id);
+              if (localIdx < 0) {
+                state.students.push(srvCard);
+                loadSprite(srvCard.patternId);
+                dbPut(srvCard);
+                changed = true;
+              } else if ((srvCard.updatedAt || srvCard.createdAt) !== (state.students[localIdx].updatedAt || state.students[localIdx].createdAt)) {
+                state.students[localIdx] = srvCard;
+                loadSprite(srvCard.patternId);
+                dbPut(srvCard);
+                changed = true;
+              }
+            });
+            if (changed) {
+              elHeroHint.classList.add("hidden");
+              renderRoster();
+            }
+          }
+          if (typeof payload.whisperCount === "number") {
+            state.serverWhisperCount = payload.whisperCount;
+            elBtnWhisperInbox.textContent = `${tStr("inboxBtn")} (${Math.max(state.serverWhisperCount, Object.keys(state.localWhispers).length)})`;
+          }
+        }
+      } catch (_) {
+        // Static mode (GitHub Pages or file://) — silently load static data/cards.json once on startup
+      }
+    }
+
+    async function loadStaticPublishedCards() {
+      if (state.serverOnline) return;
+      try {
+        const res = await fetch("./data/cards.json", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = Array.isArray(data.students) ? data.students : [];
+        if (list.length > 0 && state.students.length === 0) {
+          for (const c of list) {
+            loadSprite(c.patternId);
+            state.students.push(c);
+          }
+          elHeroHint.classList.add("hidden");
+          renderRoster();
+        }
+      } catch (_) {}
+    }
+
+    function renderQrModal() {
+      const langParam = state.lang === "en" ? "?lang=en" : "";
+      const liveUrl = state.serverOnline && state.serverInfo && state.serverInfo.lanCardUrl
+        ? state.serverInfo.lanCardUrl + langParam
+        : `${location.origin}${location.pathname.replace(/[^/]*$/, "")}card.html${langParam}`;
+      const pagesUrl = `${GITHUB_PAGES_BASE}/card.html${langParam}`;
+
+      const useUrl = (state.qrMode === "live" && state.serverOnline) ? liveUrl : pagesUrl;
+      elQrServerBadge.textContent = state.serverOnline
+        ? (state.lang === "en" ? "Live Server Connected" : "现场收集服务已就绪")
+        : (state.lang === "en" ? "GitHub Pages Mode" : "GitHub Pages 静态模式");
+
+      elQrModeSwitch.querySelectorAll(".seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mode === (state.serverOnline ? state.qrMode : "pages"));
+      });
+      elQrUrlText.textContent = useUrl;
+
+      elQrContainer.innerHTML = "";
+      if (typeof window.qrcode === "function") {
+        const qr = window.qrcode(0, "M");
+        qr.addData(useUrl);
+        qr.make();
+        elQrContainer.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2 });
+      }
+      elGhSyncStatus.textContent = state.serverOnline && state.serverInfo && state.serverInfo.lastGithubSync
+        ? `GitHub: ${state.serverInfo.lastGithubSync}`
+        : (state.serverOnline ? "GitHub Ready" : "GitHub Pages");
+      document.getElementById("btnSyncGithub").hidden = !state.serverOnline;
+    }
+
+    async function renderWhisperInbox() {
+      const merged = { ...state.localWhispers };
+      if (state.serverOnline) {
+        try {
+          const r = await fetch("/api/whispers?pass=" + encodeURIComponent(elWhisperPassInput.value || "2026"));
+          if (r.ok) {
+            const d = await r.json();
+            (d.whispers || []).forEach((w) => { merged[w.id] = w; });
+          }
+        } catch (_) {}
+      }
+      const list = Object.values(merged);
+      elWhisperListContainer.innerHTML = "";
+      if (!list.length) {
+        elWhisperListContainer.innerHTML = `<p style="color:var(--text-sub);font-size:14px;padding:12px 0;">${tStr("emptyWhispers")}</p>`;
+        return;
+      }
+      list.forEach((w) => {
+        const div = document.createElement("div");
+        div.className = "whisper-item";
+        div.innerHTML = `<div class="whisper-meta"><span>${escapeHtml(w.name)}</span><span>${escapeHtml(w.time || "")}</span></div><div class="whisper-text">${escapeHtml(w.text)}</div>`;
+        elWhisperListContainer.appendChild(div);
+      });
+    }
+
+    /* =========================================================
+     * 12. Pointer & Canvas Interactions
+     * ========================================================= */
+    let screenTargets = [];
+    function getPt(e) {
+      const r = hudCanvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    function hitTest(px, py) {
+      if (state.stageMode === "lighting") {
+        let best = null, bd = 32;
+        for (const t of screenTargets) {
+          if (t.kind === "candidateStar") {
+            const d = Math.hypot(t.x - px, t.y - py);
+            if (d < bd) { bd = d; best = t; }
+          }
+        }
+        return best;
+      }
+      let bestS = null, bsd = 56;
+      for (const t of screenTargets) {
+        if (t.kind === "litStudent") {
+          const d = Math.hypot(t.x - px, t.y - py);
+          if (d < bsd) { bsd = d; bestS = t; }
+        }
+      }
+      return bestS;
+    }
+
+    hudCanvas.addEventListener("pointerdown", (e) => {
+      const pt = getPt(e);
+      cameraCtrl.dragging = true; cameraCtrl.dragMoved = false;
+      cameraCtrl.lastX = pt.x; cameraCtrl.lastY = pt.y;
+      hudCanvas.classList.add("dragging");
+      hudCanvas.setPointerCapture(e.pointerId);
+    });
+    hudCanvas.addEventListener("pointermove", (e) => {
+      const pt = getPt(e);
+      if (cameraCtrl.dragging) {
+        const dx = pt.x - cameraCtrl.lastX, dy = pt.y - cameraCtrl.lastY;
+        if (Math.hypot(dx, dy) > 5) {
+          cameraCtrl.dragMoved = true;
+          elHeroHint.classList.add("hidden");
+          state.panorama = false; elBtnPanorama.classList.remove("active");
+        }
+        cameraCtrl.lastX = pt.x; cameraCtrl.lastY = pt.y;
+        const sens = (cameraCtrl.fov / 56) * 0.0042;
+        cameraCtrl.targetYaw -= dx * sens;
+        cameraCtrl.targetPitch = Math.max(-0.10, Math.min(1.38, cameraCtrl.targetPitch + dy * sens));
+        return;
+      }
+      hudCanvas.classList.toggle("hover-star", Boolean(hitTest(pt.x, pt.y)));
+    });
+    hudCanvas.addEventListener("pointerup", (e) => {
+      const pt = getPt(e);
+      const moved = cameraCtrl.dragMoved;
+      cameraCtrl.dragging = false;
+      hudCanvas.classList.remove("dragging");
+      try { hudCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      if (moved) return;
+
+      if (state.stageMode === "lighting" && state.activeDraft) {
+        const hit = hitTest(pt.x, pt.y);
+        if (hit && hit.kind === "candidateStar") {
+          addFreeStarPoint(hit.nx, hit.ny, { x: hit.x, y: hit.y });
+          return;
+        }
+        const slot = DOME_SLOTS[state.activeDraft.slotIndex];
+        const loc = screenToLocalTangent(pt.x, pt.y, slot.yaw, slot.pitch);
+        if (loc) addFreeStarPoint(loc[0], loc[1], pt);
+        return;
+      }
+      const hit = hitTest(pt.x, pt.y);
+      if (hit && hit.kind === "litStudent") viewStudent(hit.studentId);
+    });
+    hudCanvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      cameraCtrl.targetFov = Math.max(30, Math.min(76, cameraCtrl.targetFov + (e.deltaY > 0 ? 4 : -4)));
+    }, { passive: false });
+
+    // Drag & Drop files onto sky
+    let dragDepth = 0;
+    window.addEventListener("dragenter", (e) => { e.preventDefault(); if (!state.showcaseMode) { dragDepth++; elDropOverlay.classList.add("active"); } });
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0) elDropOverlay.classList.remove("active"); });
+    window.addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; elDropOverlay.classList.remove("active"); if (!state.showcaseMode && e.dataTransfer && e.dataTransfer.files) importJsonFiles(e.dataTransfer.files); });
+
+    /* =========================================================
+     * 13. Button Bindings
+     * ========================================================= */
+    document.getElementById("btnNewStudent").addEventListener("click", openStartPanel);
+    elStartNameInput.addEventListener("input", updateStartStrokePreview);
+    elStartManualTier.addEventListener("change", updateStartStrokePreview);
+    elStartNameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); beginFreeLighting(); } });
+    document.getElementById("btnBeginLighting").addEventListener("click", beginFreeLighting);
+
+    document.getElementById("btnUndoStar").addEventListener("click", () => { if (state.activeDraft && state.activeDraft.points.length) { state.activeDraft.points.pop(); updateGuideBanner(); } });
+    document.getElementById("btnClearStars").addEventListener("click", () => { if (state.activeDraft) { state.activeDraft.points = []; updateGuideBanner(); } });
+    document.getElementById("btnCancelLight").addEventListener("click", () => { state.activeDraft = null; state.stageMode = "idle"; updateGuideBanner(); });
+
+    document.getElementById("btnCloseStart").addEventListener("click", () => { hideStageCard(); state.stageMode = "idle"; });
+    document.getElementById("btnCloseEdit").addEventListener("click", () => { hideStageCard(); state.activeDraft = null; state.stageMode = "idle"; renderRoster(); });
+    document.getElementById("btnCloseView").addEventListener("click", () => { hideStageCard(); state.stageMode = "idle"; state.viewingId = null; renderRoster(); });
+    document.getElementById("btnCloseBridge").addEventListener("click", () => { hideStageCard(); state.stageMode = "idle"; state.rhetoricFx = "none"; });
+
+    document.getElementById("btnRelightStars").addEventListener("click", () => {
+      if (!state.activeDraft) return;
+      const d = state.activeDraft;
+      d.points = []; d.candidates = buildCandidatePatch(d.slotIndex + Date.now() % 97);
+      hideStageCard(); state.stageMode = "lighting";
+      const slot = DOME_SLOTS[d.slotIndex];
+      flyToAzAlt(slot.yaw, Math.max(0.16, slot.pitch - 0.02), 38);
+      updateGuideBanner();
+    });
+
+    elBtnRecStart.addEventListener("click", () => recorder.start());
+    elBtnRecPause.addEventListener("click", () => recorder.togglePause());
+    elBtnRecFinish.addEventListener("click", () => recorder.finish());
+    elBtnRecCancel.addEventListener("click", () => recorder.cancel());
+    document.getElementById("btnSaveStar").addEventListener("click", () => saveDraftToClassSky(false));
+    document.getElementById("btnExportOne").addEventListener("click", () => saveDraftToClassSky(true));
+
+    document.getElementById("btnEditExisting").addEventListener("click", () => {
+      const stu = state.students.find((s) => s.id === state.viewingId);
+      if (!stu) return;
+      state.activeDraft = {
+        id: stu.id, slotIndex: stu.slotIndex, name: stu.name, surname: stu.surname,
+        strokes: stu.strokes, starCount: stu.starCount,
+        candidates: buildCandidatePatch(stu.slotIndex + 17),
+        points: (stu.points || []).map((pt) => [...pt]),
+        patternId: stu.patternId, editingExistingId: stu.id
+      };
+      openEditCard(stu);
+    });
+
+    document.getElementById("btnDeleteExisting").addEventListener("click", async () => {
+      const stu = state.students.find((s) => s.id === state.viewingId);
+      if (!stu) return;
+      state.students = state.students.filter((s) => s.id !== stu.id);
+      await dbDelete(stu.id);
+      if (state.serverOnline) { try { await fetch("/api/cards/" + encodeURIComponent(stu.id), { method: "DELETE" }); } catch (_) {} }
+      hideStageCard(); state.stageMode = "idle"; state.viewingId = null; renderRoster();
+    });
+
+    document.getElementById("btnPrevStudent").addEventListener("click", () => {
+      if (!state.students.length) return;
+      const idx = state.students.findIndex((s) => s.id === state.viewingId);
+      viewStudent(state.students[(idx - 1 + state.students.length) % state.students.length].id);
+    });
+    document.getElementById("btnNextStudent").addEventListener("click", () => {
+      if (!state.students.length) return;
+      const idx = state.students.findIndex((s) => s.id === state.viewingId);
+      viewStudent(state.students[(idx + 1) % state.students.length].id);
+    });
+
+    document.getElementById("btnImport").addEventListener("click", () => elFileImporter.click());
+    elFileImporter.addEventListener("change", (e) => { importJsonFiles(e.target.files); e.target.value = ""; });
+
+    document.getElementById("btnExportClass").addEventListener("click", () => {
+      if (!state.students.length) return;
+      const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      // Strictly strip any whisper field from exported public class archive
+      const cleanStudents = state.students.map(({ whisper, ...rest }) => rest);
+      downloadJsonFile({ format: "fanxing-class-archive", version: 4, exportedAt: new Date().toISOString(), students: cleanStudents }, `初一班空档案_${today}.fanxing-class.json`);
+    });
+
+    document.getElementById("btnLoadDemo8").addEventListener("click", loadDemo8);
+
+    elBtnAstroToggle.addEventListener("click", () => {
+      state.showAstro = !state.showAstro;
+      elBtnAstroToggle.classList.toggle("astro-on", state.showAstro);
+      elBtnAstroToggle.textContent = state.showAstro ? tStr("astroOn") : tStr("astroOff");
+    });
+
+    elBtnLatToggle.addEventListener("click", () => {
+      state.latPreset = state.latPreset === "scs" ? "sitiawan" : "scs";
+      elBtnLatToggle.textContent = state.latPreset === "scs" ? tStr("latScs") : tStr("latSitiawan");
+      rebuildAstronomicalStarfield();
+    });
+
+    elBtnArtToggle.addEventListener("click", () => {
+      state.showArt = !state.showArt;
+      elBtnArtToggle.classList.toggle("active", state.showArt);
+      elBtnArtToggle.textContent = state.showArt ? tStr("artOn") : tStr("artOff");
+    });
+
+    elBtnPanorama.addEventListener("click", () => {
+      if (state.panorama) { state.panorama = false; elBtnPanorama.classList.remove("active"); }
+      else enterPanorama();
+    });
+
+    elBtnShowcaseMode.addEventListener("click", () => {
+      state.showcaseMode = !state.showcaseMode;
+      document.body.classList.toggle("showcase-mode", state.showcaseMode);
+      elBtnShowcaseMode.classList.toggle("active", state.showcaseMode);
+      elBtnShowcaseMode.textContent = state.showcaseMode ? tStr("showcaseOn") : tStr("showcaseOff");
+      if (state.showcaseMode && (state.stageMode === "start" || state.stageMode === "edit" || state.stageMode === "lighting")) {
+        hideStageCard(); state.activeDraft = null; state.stageMode = "idle"; updateGuideBanner();
+      }
+    });
+
+    elBtnSound.addEventListener("click", () => {
+      state.soundOn = !state.soundOn;
+      elBtnSound.textContent = state.soundOn ? tStr("soundOn") : tStr("soundOff");
+    });
+
+    elBtnLang.addEventListener("click", () => {
+      state.lang = state.lang === "zh" ? "en" : "zh";
+      localStorage.setItem("fanxing_lang", state.lang);
+      applyLanguage();
+    });
+
+    document.getElementById("btnReset").addEventListener("click", async () => {
+      state.students = []; state.activeDraft = null; state.viewingId = null;
+      state.serverWhisperCount = 0;
+      state.stageMode = "idle"; state.panorama = false; state.rhetoricFx = "none";
+      elBtnPanorama.classList.remove("active");
+      await dbClear();
+      if (state.serverOnline) { try { await fetch("/api/reset", { method: "POST" }); } catch (_) {} }
+      hideStageCard(); updateGuideBanner(); elHeroHint.classList.remove("hidden");
+      flyToAzAlt((210 * Math.PI) / 180, 0.20, 56);
+      renderRoster();
+    });
+
+    elLightSlider.addEventListener("input", () => {
+      state.lightPollution = Number(elLightSlider.value) / 100;
+      if (skyDomeMat) skyDomeMat.uniforms.uLP.value = state.lightPollution;
+      if (starMat) starMat.uniforms.uLP.value = state.lightPollution;
+    });
+
+    // QR Modal
+    elBtnQrModal.addEventListener("click", () => { elQrModal.hidden = false; renderQrModal(); });
+    document.getElementById("btnCloseQr").addEventListener("click", () => { elQrModal.hidden = true; });
+    elQrModeSwitch.addEventListener("click", (e) => {
+      const b = e.target.closest(".seg-btn");
+      if (!b) return;
+      state.qrMode = b.dataset.mode;
+      renderQrModal();
+    });
+    document.getElementById("btnOpenCardTab").addEventListener("click", () => {
+      window.open(elQrUrlText.textContent, "_blank");
+    });
+    document.getElementById("btnSyncGithub").addEventListener("click", async () => {
+      if (!state.serverOnline) return;
+      elGhSyncStatus.textContent = state.lang === "en" ? "Syncing to GitHub..." : "正在推送到 GitHub…";
+      try {
+        const res = await fetch("/api/sync-github", { method: "POST" });
+        const d = await res.json();
+        elGhSyncStatus.textContent = d.ok ? `GitHub ✓ ${d.time || ""}` : `Error: ${d.error || "failed"}`;
+        showToast(d.ok ? (state.lang === "en" ? "Published to GitHub!" : "已同步发布到 GitHub！") : (d.error || "同步失败"));
+      } catch (_) {
+        elGhSyncStatus.textContent = "Sync failed";
+      }
+    });
+
+    // Private Teacher Whisper Inbox Modal
+    elBtnWhisperInbox.addEventListener("click", () => {
+      elWhisperModal.hidden = false;
+      elWhisperPassErr.textContent = "";
+      elWhisperLockView.hidden = state.whisperUnlocked;
+      elWhisperListView.hidden = !state.whisperUnlocked;
+      if (state.whisperUnlocked) renderWhisperInbox();
+      else setTimeout(() => elWhisperPassInput.focus(), 50);
+    });
+    document.getElementById("btnCloseWhisper").addEventListener("click", () => { elWhisperModal.hidden = true; });
+    document.getElementById("btnUnlockWhisper").addEventListener("click", () => {
+      if ((elWhisperPassInput.value || "").trim() === "2026") {
+        state.whisperUnlocked = true;
+        elWhisperLockView.hidden = true;
+        elWhisperListView.hidden = false;
+        renderWhisperInbox();
+      } else {
+        elWhisperPassErr.textContent = tStr("errPass");
+      }
+    });
+    elWhisperPassInput.addEventListener("keydown", (e) => { if (e.key === "Enter") document.getElementById("btnUnlockWhisper").click(); });
+    document.getElementById("btnLockWhisper").addEventListener("click", () => {
+      state.whisperUnlocked = false;
+      elWhisperPassInput.value = "";
+      elWhisperLockView.hidden = false;
+      elWhisperListView.hidden = true;
+    });
+
+    // Bridge panel
+    document.getElementById("btnBridge").addEventListener("click", () => {
+      elHeroHint.classList.add("hidden"); hideStageCard();
+      state.stageMode = "bridge"; state.activeDraft = null; state.viewingId = null;
+      state.showAstro = true; elBtnAstroToggle.classList.add("astro-on"); elBtnAstroToggle.textContent = tStr("astroOn");
+      updateGuideBanner(); setRhetoricFx("none"); showPanel("bridge"); renderRoster();
+    });
+
+    function setRhetoricFx(fx) {
+      state.rhetoricFx = fx;
+      elRhetoricPills.querySelectorAll(".rhetoric-pill").forEach((b) => b.classList.toggle("active", b.dataset.fx === fx));
+      elRhetoricNote.innerHTML = I18N[state.lang].rhetNotes[fx] || "";
+      if (!state.astroCache) return;
+      if (fx === "polaris") {
+        state.panorama = false; elBtnPanorama.classList.remove("active");
+        const pol = state.astroCache.namedStars.find((s) => s.en === "Polaris");
+        const pAlt = pol ? Math.max(0.14, pol.vec.alt + 0.06) : 0.26;
+        flyToAzAlt(0.22, pAlt, 74); // Frame BOTH Polaris & entire Big Dipper cleanly between top bar and bridge card!
+      } else if (fx === "crux") {
+        state.panorama = false; elBtnPanorama.classList.remove("active");
+        const cruxA = state.astroCache.asterisms.find((a) => a.id === "crux");
+        const cAz = cruxA ? cruxA.labelVec.az : (166 * Math.PI) / 180;
+        const cAlt = cruxA ? Math.max(0.04, cruxA.labelVec.alt - 0.14) : 0.11;
+        flyToAzAlt(cAz, cAlt, 52); // Frame Southern Cross cleanly above bottom bridge card!
+      } else if (fx === "orion") {
+        state.panorama = false; elBtnPanorama.classList.remove("active");
+        const orionA = state.astroCache.asterisms.find((a) => a.id === "orion");
+        if (orionA) flyToAzAlt(orionA.labelVec.az, Math.max(0.10, orionA.labelVec.alt - 0.16), 52);
+      } else {
+        state.panorama = true; elBtnPanorama.classList.add("active");
+      }
+    }
+    elRhetoricPills.addEventListener("click", (e) => { const b = e.target.closest(".rhetoric-pill"); if (b) setRhetoricFx(b.dataset.fx); });
+
+    /* =========================================================
+     * 14. Main Render Loop (Three.js Moonlit Ocean + Synchronized 2D Astro & Constellation Overlay)
+     * ========================================================= */
+    const fireflies = Array.from({ length: 65 }, (_, i) => ({
+      x: ((i * 73) % 100) / 100, y: ((i * 41) % 82) / 100,
+      vx: (((i % 7) - 3) * 0.00014), vy: (((i % 5) - 2) * 0.00012),
+      size: 1.6 + (i % 4) * 0.7, phase: i * 0.9
+    }));
+
+    function drawTranslucentSprite3D(az, alt, normPts, patternId, alpha) {
+      if (!state.showArt || alpha <= 0.01 || !patternId) return;
+      const img = loadSprite(patternId);
+      if (!img || !img.complete || img.naturalWidth === 0) return;
+
+      let cxN = 0, cyN = 0;
+      normPts.forEach(([nx, ny]) => { cxN += nx; cyN += ny; });
+      cxN /= normPts.length; cyN /= normPts.length;
+      let maxD = 0.48;
+      normPts.forEach(([nx, ny]) => { maxD = Math.max(maxD, Math.hypot(nx - cxN, ny - cyN)); });
+      const overlayRad = Math.max(0.55, Math.min(1.08, maxD * 1.15)) * ANG_RADIUS;
+
+      const vC = localToUnitVec(az, alt, cxN, cyN, ANG_RADIUS);
+      const vR = localToUnitVec(az, alt, cxN + overlayRad / ANG_RADIUS, cyN, ANG_RADIUS);
+      const vB = localToUnitVec(az, alt, cxN, cyN + overlayRad / ANG_RADIUS, ANG_RADIUS);
+      const pC = projectUnitVec(vC.x, vC.y, vC.z);
+      const pR = projectUnitVec(vR.x, vR.y, vR.z);
+      const pB = projectUnitVec(vB.x, vB.y, vB.z);
+      if (!pC || !pR || !pB) return;
+      const rx = pR.x - pC.x, ry = pR.y - pC.y;
+      const bx = pB.x - pC.x, by = pB.y - pC.y;
+      if (Math.hypot(rx, ry) > W * 1.1 || Math.hypot(bx, by) > H * 1.1) return;
+
+      hudCtx.save();
+      hudCtx.transform(rx / SVG_UNIT_PX, ry / SVG_UNIT_PX, bx / SVG_UNIT_PX, by / SVG_UNIT_PX, pC.x, pC.y);
+      hudCtx.globalAlpha = alpha;
+      hudCtx.drawImage(img, -256, -256, 512, 512);
+      hudCtx.restore();
+    }
+
+    let lastTs = performance.now();
+    function animate(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) * 0.001);
+      lastTs = ts;
+      const t = ts * 0.001;
+
+      // Update camera
+      if (state.panorama && !cameraCtrl.dragging) {
+        cameraCtrl.targetYaw += 0.14 * dt;
+        cameraCtrl.targetPitch = 0.36 + Math.sin(t * 0.22) * 0.28;
+      }
+      const lerp = cameraCtrl.dragging ? 0.22 : 0.12;
+      cameraCtrl.yaw += (cameraCtrl.targetYaw - cameraCtrl.yaw) * lerp;
+      cameraCtrl.pitch += (cameraCtrl.targetPitch - cameraCtrl.pitch) * lerp;
+      cameraCtrl.fov += (cameraCtrl.targetFov - cameraCtrl.fov) * lerp;
+
+      threeCam.fov = cameraCtrl.fov;
+      threeCam.updateProjectionMatrix();
+      const lookDir = azAltToVec3(cameraCtrl.yaw, cameraCtrl.pitch);
+      threeCam.lookAt(
+        threeCam.position.x + lookDir.x * 100,
+        threeCam.position.y + lookDir.y * 100,
+        threeCam.position.z + lookDir.z * 100
+      );
+      threeCam.updateMatrixWorld();
+
+      // Update Three.js ocean waves & twinkling BSC5 stars
+      if (water) water.material.uniforms["time"].value += dt * 0.42;
+      if (starMat) starMat.uniforms.uTime.value = t;
+      if (renderer) renderer.render(scene, threeCam);
+
+      // Update orientation readout
+      const degAz = String(Math.round((((cameraCtrl.yaw * 180) / Math.PI) % 360 + 360) % 360)).padStart(3, "0");
+      const degAlt = Math.round((cameraCtrl.pitch * 180) / Math.PI);
+      elDomeReadout.textContent = I18N[state.lang].azAlt(degAz, degAlt);
+
+      // Clear 2D overlay HUD
+      hudCtx.clearRect(0, 0, W, H);
+      screenTargets = [];
+
+      // 1) Compass cardinal markers along real maritime horizon
+      const cardinals = I18N[state.lang].cardinals;
+      hudCtx.save();
+      hudCtx.font = "600 12px sans-serif";
+      hudCtx.textAlign = "center";
+      hudCtx.fillStyle = "rgba(182, 212, 245, 0.56)";
+      [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5].forEach((az, i) => {
+        const v = azAltToVec3(az, 0.025);
+        const p = projectUnitVec(v.x, v.y, v.z);
+        if (p && p.x > 30 && p.x < W - 30 && p.y > 45 && p.y < H - 45) {
+          hudCtx.fillText(cardinals[i], p.x, p.y);
+        }
+      });
+      hudCtx.restore();
+
+      // 2) Real Astronomical Asterisms & Star Labels (Polaris, Big Dipper, Southern Cross, Orion, Sirius...)
+      if (state.showAstro && state.astroCache) {
+        const isEn = state.lang === "en";
+        // Moon subtle label
+        const mp = projectUnitVec(moonDir.x, moonDir.y, moonDir.z);
+        if (mp && mp.x > 40 && mp.x < W - 40 && mp.y > 70 && mp.y < H - 70) {
+          hudCtx.save();
+          hudCtx.font = "500 11px sans-serif";
+          hudCtx.textAlign = "center";
+          hudCtx.fillStyle = "rgba(218, 232, 255, 0.65)";
+          hudCtx.fillText(tStr("moonLabel"), mp.x, mp.y + 34);
+          hudCtx.restore();
+        }
+
+        // Asterism stick lines + crisp glowing anchor stars
+        state.astroCache.asterisms.forEach((a) => {
+          const pts2 = a.vecs.map((v) => v.alt > 0.01 ? projectUnitVec(v.x, v.y, v.z) : null);
+          hudCtx.save();
+          hudCtx.strokeStyle = "rgba(132, 192, 255, 0.48)";
+          hudCtx.lineWidth = 1.3;
+          hudCtx.beginPath();
+          a.edges.forEach(([i, j]) => {
+            if (pts2[i] && pts2[j]) {
+              hudCtx.moveTo(pts2[i].x, pts2[i].y);
+              hudCtx.lineTo(pts2[j].x, pts2[j].y);
+            }
+          });
+          hudCtx.stroke();
+
+          // Render crisp real star glow at each asterism star vertex
+          pts2.forEach((pt) => {
+            if (!pt) return;
+            const sg = hudCtx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 8.5);
+            sg.addColorStop(0, "rgba(255, 255, 255, 0.98)");
+            sg.addColorStop(0.35, "rgba(175, 215, 255, 0.58)");
+            sg.addColorStop(1, "rgba(142, 197, 255, 0)");
+            hudCtx.fillStyle = sg;
+            hudCtx.beginPath(); hudCtx.arc(pt.x, pt.y, 8.5, 0, Math.PI * 2); hudCtx.fill();
+            hudCtx.fillStyle = "#ffffff";
+            hudCtx.beginPath(); hudCtx.arc(pt.x, pt.y, 2.0, 0, Math.PI * 2); hudCtx.fill();
+          });
+
+          // Big Dipper -> Polaris dashed navigation pointer!
+          if (a.pointerVecs) {
+            const p0 = a.pointerVecs[0].alt > 0.01 ? projectUnitVec(a.pointerVecs[0].x, a.pointerVecs[0].y, a.pointerVecs[0].z) : null;
+            const p2 = a.pointerVecs[2].alt > 0.01 ? projectUnitVec(a.pointerVecs[2].x, a.pointerVecs[2].y, a.pointerVecs[2].z) : null;
+            if (p0 && p2) {
+              hudCtx.setLineDash([5, 6]);
+              hudCtx.strokeStyle = "rgba(154, 210, 255, 0.52)";
+              hudCtx.beginPath();
+              hudCtx.moveTo(p0.x, p0.y);
+              hudCtx.lineTo(p2.x, p2.y);
+              hudCtx.stroke();
+              hudCtx.setLineDash([]);
+            }
+          }
+
+          // Asterism title
+          if (a.labelVec.alt > 0.02) {
+            const lp = projectUnitVec(a.labelVec.x, a.labelVec.y, a.labelVec.z);
+            if (lp && lp.x > 50 && lp.x < W - 50 && lp.y > 76 && lp.y < H - 70) {
+              hudCtx.font = "600 12.5px sans-serif";
+              hudCtx.textAlign = "center";
+              hudCtx.fillStyle = "rgba(170, 216, 255, 0.92)";
+              hudCtx.shadowColor = "rgba(2,6,18,0.95)"; hudCtx.shadowBlur = 8;
+              hudCtx.fillText(isEn ? a.nameEn : a.nameZh, lp.x, lp.y - 14);
+            }
+          }
+          hudCtx.restore();
+        });
+
+        // Individual prominent real navigation star labels (Polaris, Sirius, Canopus, Acrux, Betelgeuse, Rigel...)
+        state.astroCache.namedStars.forEach((ns) => {
+          if (ns.vec.alt <= 0.02) return;
+          if (ns.prio > 1 && cameraCtrl.fov > 58) return;
+          const p = projectUnitVec(ns.vec.x, ns.vec.y, ns.vec.z);
+          if (!p || p.x < 40 || p.x > W - 40 || p.y < 76 || p.y > H - 70) return;
+          hudCtx.save();
+          const ng = hudCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 10);
+          ng.addColorStop(0, "rgba(255, 255, 255, 1)");
+          ng.addColorStop(0.35, "rgba(182, 220, 255, 0.65)");
+          ng.addColorStop(1, "rgba(142, 197, 255, 0)");
+          hudCtx.fillStyle = ng;
+          hudCtx.beginPath(); hudCtx.arc(p.x, p.y, 10, 0, Math.PI * 2); hudCtx.fill();
+          hudCtx.fillStyle = "#ffffff";
+          hudCtx.beginPath(); hudCtx.arc(p.x, p.y, 2.3, 0, Math.PI * 2); hudCtx.fill();
+          hudCtx.strokeStyle = "rgba(164, 212, 255, 0.65)";
+          hudCtx.lineWidth = 1;
+          hudCtx.beginPath(); hudCtx.arc(p.x, p.y, 6.2, 0, Math.PI * 2); hudCtx.stroke();
+          hudCtx.font = "600 11.5px sans-serif";
+          hudCtx.textAlign = "left";
+          hudCtx.fillStyle = "rgba(212, 234, 255, 0.92)";
+          hudCtx.shadowColor = "rgba(2,6,18,0.95)"; hudCtx.shadowBlur = 6;
+          const txt = isEn ? `${ns.en} (${ns.bayer})` : `${ns.zh} · ${ns.en}`;
+          hudCtx.fillText(txt, p.x + 10, p.y + 4);
+          hudCtx.restore();
+        });
+      }
+
+      // 3) Student Constellations (360° Dome + Exact Freely-Lit Polyline + Unique Translucent SVG Overlay)
+      state.students.forEach((stu) => {
+        if (state.activeDraft && state.activeDraft.editingExistingId === stu.id) return;
+        const slot = DOME_SLOTS[stu.slotIndex % DOME_SLOTS.length];
+        const pts = (stu.points && stu.points.length) ? stu.points : [[0, 0]];
+        const isFocused = state.viewingId === stu.id && state.stageMode === "view";
+
+        const pts2d = pts.map(([nx, ny]) => {
+          const v = localToUnitVec(slot.yaw, slot.pitch, nx, ny);
+          return projectUnitVec(v.x, v.y, v.z);
+        });
+        const valid = pts2d.filter(Boolean);
+        if (!valid.length) return;
+
+        drawTranslucentSprite3D(slot.yaw, slot.pitch, pts, stu.patternId, isFocused ? 0.82 : 0.52);
+
+        hudCtx.save();
+        hudCtx.strokeStyle = isFocused ? "rgba(255, 229, 158, 0.92)" : "rgba(244, 201, 122, 0.56)";
+        hudCtx.lineWidth = isFocused ? 2.1 : 1.3;
+        hudCtx.shadowColor = "rgba(244, 201, 122, 0.65)"; hudCtx.shadowBlur = isFocused ? 10 : 5;
+        hudCtx.beginPath();
+        let st = false;
+        pts2d.forEach((p) => { if (!p) { st = false; return; } if (!st) { hudCtx.moveTo(p.x, p.y); st = true; } else hudCtx.lineTo(p.x, p.y); });
+        hudCtx.stroke();
+        hudCtx.restore();
+
+        pts2d.forEach((p) => {
+          if (!p) return;
+          const gr = isFocused ? 16 : 11;
+          const g = hudCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, gr);
+          g.addColorStop(0, "rgba(255,250,232,1)");
+          g.addColorStop(0.36, "rgba(244,201,122,0.68)");
+          g.addColorStop(1, "rgba(244,201,122,0)");
+          hudCtx.fillStyle = g;
+          hudCtx.beginPath(); hudCtx.arc(p.x, p.y, gr, 0, Math.PI * 2); hudCtx.fill();
+          hudCtx.fillStyle = "#fffef8";
+          hudCtx.beginPath(); hudCtx.arc(p.x, p.y, isFocused ? 3.8 : 2.8, 0, Math.PI * 2); hudCtx.fill();
+        });
+
+        const vC = localToUnitVec(slot.yaw, slot.pitch, 0, 0);
+        const cProj = projectUnitVec(vC.x, vC.y, vC.z);
+        if (cProj && cProj.x > 36 && cProj.x < W - 36 && cProj.y > 68 && cProj.y < H - 48) {
+          const topY = Math.min(...valid.map((p) => p.y));
+          if (topY > 38) {
+            const ly = Math.max(76, topY - 28);
+            const hasVoice = Boolean(stu.audio && stu.audio.dataUrl);
+            const pat = PATTERN_MAP[stu.patternId] || PATTERNS[0];
+            hudCtx.save();
+            hudCtx.textAlign = "center";
+            hudCtx.font = `700 ${isFocused ? 17 : 14}px ${getComputedStyle(document.body).getPropertyValue("--font-serif")}`;
+            hudCtx.fillStyle = isFocused ? "#ffe8b0" : "rgba(246,242,232,0.95)";
+            hudCtx.shadowColor = "rgba(2,6,18,0.96)"; hudCtx.shadowBlur = 10;
+            hudCtx.fillText(`${stu.name}${hasVoice ? " 🔊" : ""}`, cProj.x, ly);
+            hudCtx.font = "400 11px sans-serif";
+            hudCtx.fillStyle = hasVoice ? "rgba(148,230,198,0.9)" : "rgba(182,208,240,0.82)";
+            hudCtx.fillText(patName(pat), cProj.x, ly + 15);
+            hudCtx.restore();
+          }
+          screenTargets.push({ kind: "litStudent", studentId: stu.id, x: cProj.x, y: cProj.y });
+        }
+      });
+
+      // 4) Active Free-Lighting Draft
+      if (state.activeDraft) {
+        const d = state.activeDraft;
+        const slot = DOME_SLOTS[d.slotIndex % DOME_SLOTS.length];
+        if (state.stageMode === "lighting") {
+          d.candidates.forEach(([nx, ny], idx) => {
+            if (d.points.some(([px, py]) => Math.hypot(px - nx, py - ny) < 0.08)) return;
+            const v = localToUnitVec(slot.yaw, slot.pitch, nx, ny);
+            const p = projectUnitVec(v.x, v.y, v.z);
+            if (!p) return;
+            const pulse = 1 + 0.16 * Math.sin(t * 3.4 + idx * 0.7);
+            hudCtx.save();
+            hudCtx.strokeStyle = "rgba(203,221,247,0.48)"; hudCtx.lineWidth = 1.2;
+            hudCtx.beginPath(); hudCtx.arc(p.x, p.y, 10 * pulse, 0, Math.PI * 2); hudCtx.stroke();
+            hudCtx.fillStyle = "rgba(255,244,214,0.9)";
+            hudCtx.beginPath(); hudCtx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); hudCtx.fill();
+            hudCtx.restore();
+            screenTargets.push({ kind: "candidateStar", nx, ny, x: p.x, y: p.y });
+          });
+        }
+        if (d.points.length > 0) {
+          if (d.patternId && d.points.length >= d.starCount) {
+            drawTranslucentSprite3D(slot.yaw, slot.pitch, d.points, d.patternId, 0.84);
+          }
+          const pts2d = d.points.map(([nx, ny]) => {
+            const v = localToUnitVec(slot.yaw, slot.pitch, nx, ny);
+            return projectUnitVec(v.x, v.y, v.z);
+          });
+          hudCtx.save();
+          hudCtx.strokeStyle = "rgba(255,229,158,0.94)"; hudCtx.lineWidth = 2.2;
+          hudCtx.shadowColor = "rgba(244,201,122,0.7)"; hudCtx.shadowBlur = 10;
+          hudCtx.beginPath();
+          let st = false;
+          pts2d.forEach((p) => { if (!p) { st = false; return; } if (!st) { hudCtx.moveTo(p.x, p.y); st = true; } else hudCtx.lineTo(p.x, p.y); });
+          hudCtx.stroke();
+          hudCtx.restore();
+          pts2d.forEach((p, idx) => {
+            if (!p) return;
+            const g = hudCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 18);
+            g.addColorStop(0, "rgba(255,250,232,1)"); g.addColorStop(0.38, "rgba(244,201,122,0.72)"); g.addColorStop(1, "rgba(244,201,122,0)");
+            hudCtx.fillStyle = g;
+            hudCtx.beginPath(); hudCtx.arc(p.x, p.y, 18, 0, Math.PI * 2); hudCtx.fill();
+            hudCtx.fillStyle = "#fffef8";
+            hudCtx.beginPath(); hudCtx.arc(p.x, p.y, 4.2, 0, Math.PI * 2); hudCtx.fill();
+            if (state.stageMode === "lighting") {
+              hudCtx.fillStyle = "#ffe8b0"; hudCtx.font = "600 11px sans-serif"; hudCtx.textAlign = "center";
+              hudCtx.fillText(String(idx + 1), p.x, p.y - 14);
+            }
+          });
+        }
+      }
+
+      // 5) Firefly overlay
+      if (state.rhetoricFx === "firefly") {
+        fireflies.forEach((f) => {
+          f.x = (f.x + f.vx + 1) % 1; f.y = (f.y + f.vy + 0.82) % 0.82;
+          const fx = f.x * W + Math.sin(t * 1.4 + f.phase) * 14;
+          const fy = f.y * H + Math.cos(t * 1.1 + f.phase) * 10;
+          const glow = 0.45 + 0.55 * Math.sin(t * 3.1 + f.phase);
+          const g = hudCtx.createRadialGradient(fx, fy, 0, fx, fy, f.size * 5.2);
+          g.addColorStop(0, `rgba(255,244,178,${0.95 * glow})`);
+          g.addColorStop(0.4, `rgba(244,206,102,${0.42 * glow})`);
+          g.addColorStop(1, "rgba(244,206,102,0)");
+          hudCtx.fillStyle = g;
+          hudCtx.beginPath(); hudCtx.arc(fx, fy, f.size * 5.2, 0, Math.PI * 2); hudCtx.fill();
+        });
+      }
+
+      // Ripples & particles
+      for (let i = state.ripples.length - 1; i >= 0; i--) {
+        const rp = state.ripples[i]; rp.r += 2.3; rp.alpha *= 0.92;
+        if (rp.alpha < 0.03) { state.ripples.splice(i, 1); continue; }
+        hudCtx.strokeStyle = `rgba(255,232,172,${rp.alpha})`; hudCtx.lineWidth = 1.6;
+        hudCtx.beginPath(); hudCtx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); hudCtx.stroke();
+      }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.vx *= 0.96; pt.vy *= 0.96; pt.alpha *= 0.93;
+        if (pt.alpha < 0.03) { state.particles.splice(i, 1); continue; }
+        hudCtx.fillStyle = `rgba(255,234,176,${pt.alpha})`;
+        hudCtx.beginPath(); hudCtx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); hudCtx.fill();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    /* =========================================================
+     * 15. Boot Sequence
+     * ========================================================= */
+    loadLocalWhispers();
+    applyLanguage();
+
+    fetch("./assets/bsc5_sky.json")
+      .then((r) => r.json())
+      .then((astro) => {
+        state.astroData = astro;
+        rebuildAstronomicalStarfield();
+      })
+      .catch(() => {});
+
+    dbLoadAll().then(async (rows) => {
+      state.students = rows || [];
+      state.students.forEach((s) => loadSprite(s.patternId));
+      if (state.students.length > 0) elHeroHint.classList.add("hidden");
+      renderRoster();
+      await pollLiveServer();
+      await loadStaticPublishedCards();
+      setInterval(pollLiveServer, 3500);
+      requestAnimationFrame(animate);
+    });
+  </script>
+</body>
+</html>

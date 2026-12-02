@@ -1,0 +1,10 @@
+# Private student whispers MUST NEVER be committed to public GitHub!
+private/
+private/*
+whispers.json
+verify_shots*/
+test_verify*.py
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

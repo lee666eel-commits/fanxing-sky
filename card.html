@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>繁星 · 星事卡 / Star Story Card</title>
+  <style>
+    :root {
+      --bg: #030814;
+      --gold: #f4c97a;
+      --gold-bright: #ffe8b3;
+      --gold-soft: rgba(244, 201, 122, 0.30);
+      --ink-panel: rgba(8, 17, 34, 0.88);
+      --ink-solid: rgba(10, 21, 41, 0.96);
+      --text-main: #f6f2e8;
+      --text-sub: #a9bfd9;
+      --text-dim: #738aa8;
+      --jade: #66c9a5;
+      --rec: #f06d64;
+      --danger: #f08a7b;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+      --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text-main); font-family: var(--font-sans);
+    }
+    #skyCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+      cursor: crosshair; touch-action: none;
+    }
+
+    .layout {
+      position: fixed; inset: 0; z-index: 15; pointer-events: none;
+      display: grid; grid-template-columns: 1fr minmax(360px, 470px);
+      gap: 16px; padding: 16px;
+    }
+    .left-stage {
+      display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;
+    }
+    .top-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; pointer-events: auto;
+    }
+    .top-badge {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 8px 15px; border-radius: var(--radius-pill);
+      background: var(--ink-panel); border: 1px solid var(--gold-soft); backdrop-filter: blur(12px);
+    }
+    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold-bright); }
+    .brand-title { font-family: var(--font-serif); font-size: 16px; font-weight: 700; letter-spacing: 0.06em; }
+
+    .sky-tip {
+      align-self: center; display: inline-flex; align-items: center; gap: 9px; flex-wrap: wrap; justify-content: center;
+      padding: 9px 15px; border-radius: var(--radius-pill);
+      background: var(--ink-solid); border: 1px solid var(--gold-soft);
+      font-size: 13px; color: var(--text-main); pointer-events: auto;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    }
+    .sky-tip strong { color: var(--gold-bright); }
+
+    .form-panel {
+      pointer-events: auto; overflow-y: auto;
+      padding: 18px 20px; border-radius: var(--radius-lg);
+      background: var(--ink-solid); border: 1px solid var(--gold-soft);
+      box-shadow: 0 20px 55px rgba(0,0,0,0.62); backdrop-filter: blur(16px);
+      display: flex; flex-direction: column; gap: 13px;
+    }
+
+    .step-indicator {
+      display: flex; gap: 8px; margin-bottom: 2px;
+    }
+    .step-pill {
+      flex: 1; text-align: center; padding: 6px 10px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(203,221,247,0.16);
+      font-size: 12px; color: var(--text-dim);
+    }
+    .step-pill.active { background: rgba(244,201,122,0.18); border-color: var(--gold); color: var(--gold-bright); font-weight: 700; }
+    .step-pill.done { background: rgba(102,201,165,0.14); border-color: rgba(102,201,165,0.45); color: #ccf4e4; }
+
+    .step-block { padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .step-block:last-of-type { border-bottom: none; padding-bottom: 0; }
+    .field-label { display: block; font-size: 12.5px; color: var(--text-sub); margin-bottom: 5px; }
+    .section-title { font-size: 13.5px; font-weight: 700; color: var(--gold-bright); margin-bottom: 8px; }
+
+    .field-input, .field-textarea, .field-select {
+      width: 100%; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(203,221,247,0.24);
+      color: var(--text-main); font-family: var(--font-sans); font-size: 14.5px;
+      padding: 9px 12px;
+    }
+    .field-select option { background: #0a152a; color: var(--text-main); }
+    .field-input::placeholder, .field-textarea::placeholder { color: var(--text-dim); }
+    .field-textarea {
+      min-height: 76px; resize: vertical; line-height: 1.65; font-family: var(--font-serif); font-size: 15.5px;
+    }
+
+    .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 9px; }
+    .seg-group { display: flex; gap: 6px; }
+    .seg-btn {
+      flex: 1; padding: 8px 10px; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(203,221,247,0.22);
+      color: var(--text-sub); font-size: 13px;
+    }
+    .seg-btn.active { background: rgba(244,201,122,0.2); border-color: var(--gold); color: var(--gold-bright); font-weight: 600; }
+
+    .stroke-pill { margin-top: 8px; font-size: 13.5px; color: var(--gold-bright); min-height: 20px; }
+    .tier-note { font-size: 11.5px; color: var(--text-dim); margin-top: 5px; line-height: 1.5; }
+
+    .reveal-box {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border-radius: var(--radius-md);
+      background: rgba(244,201,122,0.12); border: 1px solid rgba(244,201,122,0.40);
+    }
+    .reveal-box img { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; }
+    .reveal-name { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--gold-bright); }
+    .reveal-desc { font-size: 12.5px; color: var(--text-sub); margin-top: 2px; }
+
+    /* On-demand suggestion drawer */
+    .sug-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .sug-drawer {
+      margin-top: 8px; padding: 10px 11px; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.045); border: 1px solid rgba(244,201,122,0.24);
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .sug-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .sug-cat { font-size: 11.5px; color: var(--gold-bright); min-width: 44px; }
+    .sug-chip {
+      padding: 4px 10px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(203,221,247,0.22);
+      color: var(--text-main); font-size: 12.5px;
+    }
+    .sug-chip:hover { border-color: var(--gold); color: var(--gold-bright); background: rgba(244,201,122,0.16); }
+
+    button {
+      font-family: var(--font-sans); cursor: pointer; border: none; outline: none;
+      white-space: nowrap; flex-shrink: 0; transition: all 0.16s ease;
+    }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    .mini-pill {
+      padding: 5px 11px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(203,221,247,0.24);
+      color: var(--text-main); font-size: 12px;
+    }
+    .mini-pill:hover { border-color: var(--gold); color: var(--gold-bright); }
+    .btn-primary {
+      padding: 10px 16px; border-radius: var(--radius-pill);
+      background: linear-gradient(135deg, #f4c97a, #e2a84b);
+      color: #091325; font-size: 14px; font-weight: 700;
+      box-shadow: 0 4px 16px rgba(244,201,122,0.3);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 22px rgba(244,201,122,0.45); }
+    .btn-secondary {
+      padding: 7px 12px; border-radius: var(--radius-pill);
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(203,221,247,0.25);
+      color: var(--text-main); font-size: 12.5px;
+    }
+    .btn-danger {
+      padding: 7px 12px; border-radius: var(--radius-pill);
+      background: rgba(240,109,100,0.14); border: 1px solid rgba(240,109,100,0.44);
+      color: #ffb8b2; font-size: 12.5px;
+    }
+    .btn-rec {
+      padding: 7px 12px; border-radius: var(--radius-pill);
+      background: rgba(240,109,100,0.2); border: 1px solid rgba(240,109,100,0.62);
+      color: #ffd3cf; font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec); }
+    .rec-dot.pulsing { animation: recPulse 1s ease-in-out infinite; }
+    @keyframes recPulse { 50% { opacity: 0.25; transform: scale(1.25); } }
+
+    .voice-box {
+      padding: 10px 12px; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.045); border: 1px solid rgba(203,221,247,0.16);
+    }
+    .voice-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .voice-meter-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .meter-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; width: 48px; }
+    .meter-bars span { flex: 1; height: 4px; border-radius: 2px; background: var(--gold); transition: height 0.08s ease; }
+    .voice-timer { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--gold-bright); font-size: 12.5px; }
+    .voice-status { font-size: 12px; color: var(--text-sub); margin-top: 5px; min-height: 14px; }
+
+    .audio-player {
+      display: flex; align-items: center; gap: 9px; margin-top: 8px;
+      padding: 8px 11px; border-radius: var(--radius-md);
+      background: rgba(244,201,122,0.10); border: 1px solid rgba(244,201,122,0.34);
+    }
+    .audio-play-btn {
+      padding: 6px 12px; border-radius: var(--radius-pill);
+      background: var(--gold); color: #091325; font-size: 12px; font-weight: 700;
+    }
+    .audio-progress { flex: 1; accent-color: var(--gold); }
+    .audio-time { font-size: 12px; color: var(--gold-bright); font-variant-numeric: tabular-nums; min-width: 74px; text-align: right; }
+
+    .whisper-box {
+      padding: 10px 12px; border-radius: var(--radius-md);
+      background: rgba(102,201,165,0.08); border: 1px solid rgba(102,201,165,0.32);
+    }
+    .error-msg { font-size: 12.5px; color: var(--danger); min-height: 16px; }
+    .success-banner {
+      padding: 11px 13px; border-radius: var(--radius-md);
+      background: rgba(102,201,165,0.15); border: 1px solid rgba(102,201,165,0.48);
+      color: #d0f6e7; font-size: 13px; line-height: 1.55;
+    }
+
+    @media (max-width: 900px) {
+      html, body { overflow: auto; }
+      .layout { position: relative; grid-template-columns: 1fr; padding: 10px; }
+      .left-stage { min-height: 44vh; }
+      .form-2col { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="skyCanvas" aria-label="个人夜空"></canvas>
+
+  <main class="layout">
+    <section class="left-stage">
+      <div class="top-row">
+        <div class="top-badge">
+          <span class="brand-dot"></span>
+          <span class="brand-title" data-i18n="pageTitle">繁星 · 星事卡</span>
+        </div>
+        <button class="mini-pill" id="btnLang" type="button" style="background:var(--ink-panel);padding:7px 14px;">EN</button>
+      </div>
+
+      <div class="sky-tip" id="skyTip">
+        <strong id="litProgress"></strong>
+        <span id="skyTipText"></span>
+        <button class="mini-pill" id="btnUndo" type="button" hidden data-i18n="undo">撤销</button>
+        <button class="mini-pill" id="btnClear" type="button" hidden data-i18n="redraw">重画</button>
+      </div>
+    </section>
+
+    <aside class="form-panel">
+      <div class="step-indicator">
+        <div class="step-pill active" id="pillStep1" data-i18n="step1Pill">① 点亮星 · 锁定专属星象</div>
+        <div class="step-pill" id="pillStep2" data-i18n="step2Pill">② 填写星事卡资料</div>
+      </div>
+
+      <!-- STAGE 1: Name -> Free Lighting -> First Send (Lock Unique Constellation) -->
+      <div id="stage1Wrap">
+        <div class="step-block">
+          <label class="section-title" for="stuName" data-i18n="lblName">你的姓名</label>
+          <input id="stuName" class="field-input" type="text" maxlength="24" autocomplete="off" />
+          <select id="manualTier" class="field-select" style="margin-top:8px;" hidden>
+            <option value="4">1–5 画（4 颗星）</option>
+            <option value="5">6–7 画（5 颗星）</option>
+            <option value="6" selected>8–10 画（6 颗星）</option>
+            <option value="7">11–13 画（7 颗星）</option>
+            <option value="8">14 画+（8 颗星）</option>
+          </select>
+          <div class="stroke-pill" id="strokeInfo"></div>
+          <div class="tier-note" data-i18n="tierNote">按姓氏笔画分五档：1–5画=4颗 · 6–7画=5颗 · 8–10画=6颗 · 11–13画=7颗 · 14画+=8颗</div>
+        </div>
+
+        <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px;">
+          <div class="error-msg" id="errStage1" role="alert"></div>
+          <button class="btn-primary" id="btnLockPattern" type="button" style="width:100%;" data-i18n="btnLock">第 1 次发送：锁定我的专属星象</button>
+        </div>
+      </div>
+
+      <!-- STAGE 2: Unlocked Unique Constellation -> Structured Star Story Card -> Second Send -->
+      <div id="stage2Wrap" hidden style="display:flex;flex-direction:column;gap:12px;">
+        <div class="reveal-box">
+          <img id="revealImg" alt="constellation" />
+          <div>
+            <div class="reveal-name" id="revealName"></div>
+            <div class="reveal-desc" id="revealDesc"></div>
+          </div>
+        </div>
+
+        <div class="form-2col" style="margin-bottom:0;">
+          <div>
+            <label class="field-label" data-i18n="lblName2">姓名</label>
+            <input id="stuName2" class="field-input" type="text" maxlength="24" autocomplete="off" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n="lblBirthday">生日日期</label>
+            <input id="stuBirthday" class="field-input" type="date" />
+          </div>
+        </div>
+
+        <div class="form-2col" style="margin-bottom:0;">
+          <div>
+            <label class="field-label" data-i18n="lblResidency">住宿生 / 通读生</label>
+            <div class="seg-group" id="residencyGroup">
+              <button type="button" class="seg-btn" data-val="boarding" data-i18n="optBoarding">住宿生</button>
+              <button type="button" class="seg-btn" data-val="day" data-i18n="optDay">通读生</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label" data-i18n="lblFood">喜欢吃的食物</label>
+            <input id="stuFood" class="field-input" type="text" maxlength="40" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="form-2col" style="margin-bottom:0;">
+          <div>
+            <label class="field-label" data-i18n="lblHasFriend">班上有没有认识了朋友？</label>
+            <div class="seg-group" id="friendGroup">
+              <button type="button" class="seg-btn" data-val="yes" data-i18n="optYes">有</button>
+              <button type="button" class="seg-btn" data-val="no" data-i18n="optNo">还没有</button>
+            </div>
+          </div>
+          <div id="friendNameWrap" hidden>
+            <label class="field-label" data-i18n="lblFriendName">朋友的名字</label>
+            <input id="stuFriendName" class="field-input" type="text" maxlength="32" autocomplete="off" />
+          </div>
+        </div>
+
+        <!-- Key Prompt + On-Demand "我需要建议" -->
+        <div>
+          <div class="sug-header">
+            <label class="field-label" style="margin:0;color:var(--gold-bright);" data-i18n="lblAssoc">看到这个「星象」，首先联想到什么画面？或第一个名词／形容词／动词是？</label>
+            <button type="button" class="mini-pill" id="btnNeedSug" data-i18n="needSug">我需要建议</button>
+          </div>
+          <textarea id="stuAssoc" class="field-textarea" maxlength="240"></textarea>
+          <div class="sug-drawer" id="sugDrawer" hidden></div>
+        </div>
+
+        <!-- Voice Recording -->
+        <div class="voice-box">
+          <div class="voice-btns">
+            <button class="btn-rec" id="btnRecStart" type="button"><span class="rec-dot" id="recDot"></span><span data-i18n="recStart">录音</span></button>
+            <button class="btn-secondary" id="btnRecPause" type="button" disabled data-i18n="recPause">暂停录音</button>
+            <button class="btn-primary" id="btnRecFinish" type="button" disabled style="padding:7px 12px;font-size:12.5px;" data-i18n="recDone">完成</button>
+            <button class="btn-danger" id="btnRecCancel" type="button" disabled data-i18n="recCancel">取消录音记录</button>
+            <label class="mini-pill" id="mobileMicLabel" hidden style="cursor:pointer;">
+              <span data-i18n="mobileMic">手机录音</span>
+              <input id="mobileAudioInput" type="file" accept="audio/*" capture="microphone" hidden />
+            </label>
+          </div>
+          <div class="voice-meter-row">
+            <div class="meter-bars" id="recMeter"></div>
+            <span class="voice-timer" id="recTimer">00:00</span>
+          </div>
+          <div class="voice-status" id="recStatus"></div>
+          <div class="audio-player" id="previewPlayer" hidden>
+            <button class="audio-play-btn" id="btnPreviewPlay" type="button" data-i18n="replayBtn">▶ 重播</button>
+            <input class="audio-progress" id="previewRange" type="range" min="0" max="100" value="0" />
+            <span class="audio-time" id="previewTime">00:00 / 00:00</span>
+          </div>
+        </div>
+
+        <!-- Private Whisper to Teacher -->
+        <div class="whisper-box">
+          <label class="field-label" style="color:var(--jade);" data-i18n="lblWhisper">对老师说悄悄话（仅老师可见）</label>
+          <input id="stuWhisper" class="field-input" type="text" maxlength="240" autocomplete="off" />
+        </div>
+
+        <div class="error-msg" id="errStage2" role="alert"></div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-primary" id="btnFinalSubmit" type="button" style="flex:1;" data-i18n="btnSubmit">第 2 次发送：提交我的星事卡</button>
+          <button class="btn-secondary" id="btnDownloadBackup" type="button" data-i18n="btnDownload">另存文件</button>
+        </div>
+
+        <div class="success-banner" id="submitSuccess" hidden></div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module">
+    import {
+      PATTERNS, PATTERN_MAP, analyzeNameStars, assignUniquePattern,
+      buildCandidatePatch, formatDuration, playChime, createVoiceRecorder
+    } from "./assets/shared_data.js";
+
+    const I18N = {
+      zh: {
+        pageTitle: "繁星 · 星事卡",
+        step1Pill: "① 点亮星 · 锁定专属星象",
+        step2Pill: "② 填写星事卡资料",
+        lblName: "你的姓名", namePh: "输入姓名",
+        tierNote: "按姓氏笔画分五档：1–5画=4颗 · 6–7画=5颗 · 8–10画=6颗 · 11–13画=7颗 · 14画+=8颗",
+        undo: "撤销", redraw: "重画",
+        tipNeedName: "先写下你的名字",
+        tipNeedNameSub: "按姓氏笔画点亮 4–8 颗星",
+        tipClickSub: "在左侧夜空自由点击星星，顺序由你决定",
+        tipReadyLock: "星星已点满，点击右侧按钮锁定你的专属星象",
+        btnLock: "第 1 次发送：锁定我的专属星象",
+        btnLocking: "正在锁定专属星象…",
+        lblName2: "姓名", lblBirthday: "生日日期",
+        lblResidency: "住宿生 / 通读生", optBoarding: "住宿生", optDay: "通读生",
+        lblFood: "喜欢吃的食物", foodPh: "例如：椰浆饭、炒粿条、草莓蛋糕",
+        lblHasFriend: "班上有没有认识了朋友？", optYes: "有", optNo: "还没有",
+        lblFriendName: "朋友的名字", friendPh: "写下朋友名字",
+        lblAssoc: "看到这个「星象」，首先联想到什么画面？或第一个名词／形容词／动词是？",
+        assocPh: "写下你想到的画面或词语",
+        needSug: "我需要建议", hideSug: "收起建议",
+        sugNoun: "名词", sugAdj: "形容词", sugVerb: "动词", sugScene: "画面",
+        recStart: "录音", recPause: "暂停录音", recResume: "继续录音", recDone: "完成", recCancel: "取消录音记录",
+        mobileMic: "手机录音",
+        replayBtn: "▶ 重播", pausePlayBtn: "⏸ 暂停",
+        lblWhisper: "对老师说悄悄话（仅老师可见）", whisperPh: "想悄悄告诉老师的事",
+        btnSubmit: "第 2 次发送：提交我的星事卡",
+        btnSubmitting: "正在发送…",
+        btnDownload: "另存文件",
+        errNeedName: "请先写下你的姓名。",
+        errNeedStars: (k, rem) => `请在夜空点满 ${k} 颗星（还差 ${rem} 颗）。`,
+        errRecOpen: "请先点击「完成」或「取消录音记录」。",
+        msgRecording: "录音中", msgPaused: "已暂停", msgCancelled: "已取消录音记录",
+        msgMicUnavail: "可点「手机录音」按钮录制声音",
+        okLive: "已成功提交你的星事卡！你的星座与声音已汇入全班星空，悄悄话已私密交给老师。",
+        okStatic: "星事卡文件已保存，交给老师即可汇入全班星空。"
+      },
+      en: {
+        pageTitle: "Starry Sky · Star Story Card",
+        step1Pill: "① Light Stars · Lock Constellation",
+        step2Pill: "② Complete Star Story Card",
+        lblName: "Your Name", namePh: "Enter your name",
+        tierNote: "5 Tiers (4–8 stars): Chinese surname strokes or name length",
+        undo: "Undo", redraw: "Redraw",
+        tipNeedName: "Enter your name first",
+        tipNeedNameSub: "Light 4–8 stars in any order",
+        tipClickSub: "Tap stars on the night sky in any order you like",
+        tipReadyLock: "All stars lit! Click the button to lock your unique constellation",
+        btnLock: "Step 1: Lock My Constellation",
+        btnLocking: "Locking unique constellation...",
+        lblName2: "Name", lblBirthday: "Birthday",
+        lblResidency: "Boarding / Day Student", optBoarding: "Boarding", optDay: "Day Student",
+        lblFood: "Favorite Food", foodPh: "e.g. Nasi Lemak, Ramen, Mango",
+        lblHasFriend: "Made a friend in class yet?", optYes: "Yes", optNo: "Not yet",
+        lblFriendName: "Friend's Name", friendPh: "Enter friend's name",
+        lblAssoc: "Looking at your constellation, what scene or first noun / adjective / verb comes to mind?",
+        assocPh: "Write the scene or words you think of",
+        needSug: "Need Suggestions", hideSug: "Hide Suggestions",
+        sugNoun: "Nouns", sugAdj: "Adjectives", sugVerb: "Verbs", sugScene: "Scenes",
+        recStart: "Record", recPause: "Pause", recResume: "Resume", recDone: "Done", recCancel: "Clear Recording",
+        mobileMic: "Phone Mic",
+        replayBtn: "▶ Replay", pausePlayBtn: "⏸ Pause",
+        lblWhisper: "Whisper to Teacher (Private: teacher only)", whisperPh: "Share anything privately with your teacher",
+        btnSubmit: "Step 2: Submit Star Story Card",
+        btnSubmitting: "Sending...",
+        btnDownload: "Save File",
+        errNeedName: "Please enter your name first.",
+        errNeedStars: (k, rem) => `Please light all ${k} stars (${rem} left).`,
+        errRecOpen: "Please click Done or Clear Recording first.",
+        msgRecording: "Recording", msgPaused: "Paused", msgCancelled: "Recording cleared",
+        msgMicUnavail: "Use the Phone Mic button to record audio",
+        okLive: "Star Story Card submitted! Your constellation is now live on the class sky, and your whisper was sent privately to your teacher.",
+        okStatic: "Star Story Card file saved! Send it to your teacher to add it to the class sky."
+      }
+    };
+
+    const urlParams = new URLSearchParams(location.search);
+    let lang = urlParams.get("lang") || localStorage.getItem("fanxing_lang") || "zh";
+    if (lang !== "en" && lang !== "zh") lang = "zh";
+    const tStr = (k) => (I18N[lang] && I18N[lang][k]) || I18N.zh[k] || k;
+    const patName = (p) => (lang === "en" ? p.nameEn : p.nameZh);
+    const patDesc = (p) => (lang === "en" ? p.descEn : p.descZh);
+
+    // State
+    let serverOnline = false;
+    let stage = 1; // 1 = lighting & locking, 2 = filling card & final submit
+    let targetStars = 0;
+    let surnameInfo = null;
+    let litPoints = [];
+    let lockedId = null;
+    let lockedSlotIndex = null;
+    let lockedPatternId = null;
+    let residencyVal = "";
+    let hasFriendVal = "";
+    const candidateStars = buildCandidatePatch(42);
+    let particles = [], ripples = [], screenCandidates = [];
+    const SPRITES = {};
+    function loadSprite(pid) {
+      if (SPRITES[pid]) return SPRITES[pid];
+      const p = PATTERN_MAP[pid];
+      if (!p) return null;
+      const img = new Image();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(p.svg);
+      SPRITES[pid] = img;
+      return img;
+    }
+
+    // Check if connected to live classroom server
+    fetch("/api/info", { cache: "no-store" })
+      .then((r) => { if (r.ok) serverOnline = true; })
+      .catch(() => {});
+
+    // DOM
+    const canvas = document.getElementById("skyCanvas");
+    const ctx = canvas.getContext("2d");
+    const elBtnLang = document.getElementById("btnLang");
+    const elLitProgress = document.getElementById("litProgress");
+    const elSkyTipText = document.getElementById("skyTipText");
+    const elBtnUndo = document.getElementById("btnUndo");
+    const elBtnClear = document.getElementById("btnClear");
+    const elPillStep1 = document.getElementById("pillStep1");
+    const elPillStep2 = document.getElementById("pillStep2");
+    const elStage1Wrap = document.getElementById("stage1Wrap");
+    const elStage2Wrap = document.getElementById("stage2Wrap");
+
+    const elStuName = document.getElementById("stuName");
+    const elManualTier = document.getElementById("manualTier");
+    const elStrokeInfo = document.getElementById("strokeInfo");
+    const elErrStage1 = document.getElementById("errStage1");
+    const elBtnLockPattern = document.getElementById("btnLockPattern");
+
+    const elRevealImg = document.getElementById("revealImg");
+    const elRevealName = document.getElementById("revealName");
+    const elRevealDesc = document.getElementById("revealDesc");
+    const elStuName2 = document.getElementById("stuName2");
+    const elStuBirthday = document.getElementById("stuBirthday");
+    const elResidencyGroup = document.getElementById("residencyGroup");
+    const elStuFood = document.getElementById("stuFood");
+    const elFriendGroup = document.getElementById("friendGroup");
+    const elFriendNameWrap = document.getElementById("friendNameWrap");
+    const elStuFriendName = document.getElementById("stuFriendName");
+    const elStuAssoc = document.getElementById("stuAssoc");
+    const elBtnNeedSug = document.getElementById("btnNeedSug");
+    const elSugDrawer = document.getElementById("sugDrawer");
+    const elStuWhisper = document.getElementById("stuWhisper");
+    const elErrStage2 = document.getElementById("errStage2");
+    const elBtnFinalSubmit = document.getElementById("btnFinalSubmit");
+    const elSubmitSuccess = document.getElementById("submitSuccess");
+
+    const elRecDot = document.getElementById("recDot");
+    const elRecTimer = document.getElementById("recTimer");
+    const elRecStatus = document.getElementById("recStatus");
+    const elRecMeter = document.getElementById("recMeter");
+    const elBtnRecStart = document.getElementById("btnRecStart");
+    const elBtnRecPause = document.getElementById("btnRecPause");
+    const elBtnRecFinish = document.getElementById("btnRecFinish");
+    const elBtnRecCancel = document.getElementById("btnRecCancel");
+    const elMobileMicLabel = document.getElementById("mobileMicLabel");
+    const elMobileAudioInput = document.getElementById("mobileAudioInput");
+    const elPreviewPlayer = document.getElementById("previewPlayer");
+    const elBtnPreviewPlay = document.getElementById("btnPreviewPlay");
+    const elPreviewRange = document.getElementById("previewRange");
+    const elPreviewTime = document.getElementById("previewTime");
+
+    elRecMeter.innerHTML = Array.from({ length: 12 }, () => "<span></span>").join("");
+    const meterSpans = Array.from(elRecMeter.querySelectorAll("span"));
+
+    // Show mobile capture fallback if getUserMedia is unavailable (e.g., phone over LAN HTTP)
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      elMobileMicLabel.hidden = false;
+    }
+
+    let previewAudioEl = null;
+    function stopPreview() {
+      if (previewAudioEl) { previewAudioEl.pause(); previewAudioEl.currentTime = 0; previewAudioEl = null; }
+      elBtnPreviewPlay.textContent = tStr("replayBtn");
+    }
+    function bindPreview(audioObj) {
+      stopPreview();
+      elPreviewRange.value = 0;
+      elPreviewTime.textContent = `00:00 / ${formatDuration(audioObj.durationSec)}`;
+      const a = new Audio(audioObj.dataUrl);
+      a.addEventListener("loadedmetadata", () => {
+        const d = isFinite(a.duration) && a.duration > 0 ? a.duration : audioObj.durationSec;
+        elPreviewTime.textContent = `00:00 / ${formatDuration(d)}`;
+      });
+      a.addEventListener("timeupdate", () => {
+        const d = isFinite(a.duration) && a.duration > 0 ? a.duration : Math.max(0.1, audioObj.durationSec);
+        elPreviewRange.value = Math.min(100, Math.round((a.currentTime / d) * 100));
+        elPreviewTime.textContent = `${formatDuration(a.currentTime)} / ${formatDuration(d)}`;
+      });
+      a.addEventListener("ended", () => { elBtnPreviewPlay.textContent = tStr("replayBtn"); elPreviewRange.value = 0; });
+      elBtnPreviewPlay.onclick = () => {
+        if (a.paused) {
+          previewAudioEl = a;
+          a.play().then(() => { elBtnPreviewPlay.textContent = tStr("pausePlayBtn"); });
+        } else { a.pause(); elBtnPreviewPlay.textContent = tStr("replayBtn"); }
+      };
+      elPreviewRange.oninput = () => {
+        const d = isFinite(a.duration) && a.duration > 0 ? a.duration : audioObj.durationSec;
+        if (d > 0) a.currentTime = (Number(elPreviewRange.value) / 100) * d;
+      };
+    }
+
+    const recorder = createVoiceRecorder({
+      onMeter: (bars) => bars.forEach((v, i) => {
+        if (meterSpans[i]) meterSpans[i].style.height = `${Math.max(4, Math.round(v * 18))}px`;
+      }),
+      onStateChange: ({ status, elapsedSec, audio, messageKey }) => {
+        elRecTimer.textContent = formatDuration(elapsedSec);
+        const msgMap = {
+          recording: tStr("msgRecording"), paused: tStr("msgPaused"),
+          cancelled: tStr("msgCancelled"), mic_unavailable: tStr("msgMicUnavail"), mic_denied: tStr("msgMicUnavail")
+        };
+        elRecStatus.textContent = msgMap[messageKey] || "";
+        if (messageKey === "mic_unavailable") elMobileMicLabel.hidden = false;
+        elRecDot.classList.toggle("pulsing", status === "recording");
+        elBtnRecStart.disabled = status === "recording" || status === "paused";
+        elBtnRecPause.disabled = !(status === "recording" || status === "paused");
+        elBtnRecPause.textContent = status === "paused" ? tStr("recResume") : tStr("recPause");
+        elBtnRecFinish.disabled = !(status === "recording" || status === "paused");
+        elBtnRecCancel.disabled = status === "idle" && !audio;
+        if (status === "recorded" && audio && audio.dataUrl) {
+          elErrStage2.textContent = "";
+          elPreviewPlayer.hidden = false;
+          bindPreview(audio);
+        } else {
+          if (status === "idle") elErrStage2.textContent = "";
+          elPreviewPlayer.hidden = true;
+          stopPreview();
+        }
+      }
+    });
+
+    elMobileAudioInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) recorder.loadAudioFile(e.target.files[0]);
+    });
+
+    function renderSuggestions() {
+      if (!lockedPatternId) return;
+      const pat = PATTERN_MAP[lockedPatternId] || PATTERNS[0];
+      const sug = pat.sug;
+      const isEn = lang === "en";
+      const rows = [
+        { cat: tStr("sugNoun"), items: isEn ? sug.nounEn : sug.nounZh },
+        { cat: tStr("sugAdj"), items: isEn ? sug.adjEn : sug.adjZh },
+        { cat: tStr("sugVerb"), items: isEn ? sug.verbEn : sug.verbZh },
+        { cat: tStr("sugScene"), items: isEn ? sug.sceneEn : sug.sceneZh }
+      ];
+      elSugDrawer.innerHTML = "";
+      rows.forEach((row) => {
+        const div = document.createElement("div");
+        div.className = "sug-row";
+        const lbl = document.createElement("span");
+        lbl.className = "sug-cat";
+        lbl.textContent = row.cat;
+        div.appendChild(lbl);
+        row.items.forEach((word) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sug-chip";
+          btn.textContent = word;
+          btn.addEventListener("click", () => {
+            const cur = elStuAssoc.value.trim();
+            const sep = cur ? (isEn ? ", " : "、") : "";
+            elStuAssoc.value = cur + sep + word;
+            elStuAssoc.focus();
+          });
+          div.appendChild(btn);
+        });
+        elSugDrawer.appendChild(div);
+      });
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = lang === "en" ? "en" : "zh-Hans";
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const k = el.getAttribute("data-i18n");
+        if (I18N[lang][k]) el.textContent = I18N[lang][k];
+      });
+      elBtnLang.textContent = lang === "en" ? "中文" : "EN";
+      elStuName.placeholder = tStr("namePh");
+      elStuName2.placeholder = tStr("namePh");
+      elStuFood.placeholder = tStr("foodPh");
+      elStuFriendName.placeholder = tStr("friendPh");
+      elStuAssoc.placeholder = tStr("assocPh");
+      elStuWhisper.placeholder = tStr("whisperPh");
+      elBtnNeedSug.textContent = elSugDrawer.hidden ? tStr("needSug") : tStr("hideSug");
+      if (lockedPatternId) {
+        const pat = PATTERN_MAP[lockedPatternId];
+        elRevealName.textContent = patName(pat);
+        elRevealDesc.textContent = patDesc(pat);
+        renderSuggestions();
+      }
+      refreshSurnamePreview();
+      updateSkyTip();
+    }
+
+    elBtnLang.addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      localStorage.setItem("fanxing_lang", lang);
+      applyLanguage();
+    });
+
+    function updateSkyTip() {
+      const done = litPoints.length;
+      elBtnUndo.hidden = stage !== 1 || done === 0;
+      elBtnClear.hidden = stage !== 1 || done === 0;
+      if (stage === 2 && lockedPatternId) {
+        const pat = PATTERN_MAP[lockedPatternId];
+        elLitProgress.textContent = `★ ${patName(pat)}`;
+        elSkyTipText.textContent = patDesc(pat);
+        return;
+      }
+      if (!targetStars) {
+        elLitProgress.textContent = tStr("tipNeedName");
+        elSkyTipText.textContent = tStr("tipNeedNameSub");
+        return;
+      }
+      elLitProgress.textContent = lang === "en" ? `Lit ${done} / ${targetStars} stars` : `已点亮 ${done} / ${targetStars} 颗星`;
+      elSkyTipText.textContent = done < targetStars ? tStr("tipClickSub") : tStr("tipReadyLock");
+    }
+
+    function refreshSurnamePreview() {
+      const info = analyzeNameStars(elStuName.value);
+      surnameInfo = info;
+      if (!info) {
+        targetStars = 0; litPoints = [];
+        elStrokeInfo.textContent = ""; elManualTier.hidden = true;
+        updateSkyTip(); return;
+      }
+      const nextStars = info.known ? info.stars : Number(elManualTier.value);
+      elManualTier.hidden = info.known;
+      if (info.known) {
+        if (info.mode === "cjk") {
+          elStrokeInfo.textContent = lang === "en"
+            ? `Surname "${info.surname}" (${info.strokes} strokes) · ${nextStars} stars ⭐`
+            : `姓「${info.surname}」${info.strokes} 画 · 点亮 ${nextStars} 颗星 ⭐`;
+        } else {
+          elStrokeInfo.textContent = lang === "en"
+            ? `"${info.surname}" (${info.strokes} letters) · ${nextStars} stars ⭐`
+            : `「${info.surname}」${info.strokes} 字母 · 点亮 ${nextStars} 颗星 ⭐`;
+        }
+      } else {
+        elStrokeInfo.textContent = `姓「${info.surname}」· ${nextStars} 颗星 ⭐`;
+      }
+      if (nextStars !== targetStars) {
+        targetStars = nextStars;
+        if (litPoints.length > targetStars) litPoints = litPoints.slice(0, targetStars);
+      }
+      updateSkyTip();
+    }
+
+    elStuName.addEventListener("input", () => { elErrStage1.textContent = ""; refreshSurnamePreview(); });
+    elManualTier.addEventListener("change", refreshSurnamePreview);
+
+    /* =========================================================
+     * Stage 1 -> Lock Unique Constellation (First Send!)
+     * ========================================================= */
+    elBtnLockPattern.addEventListener("click", async () => {
+      elErrStage1.textContent = "";
+      const name = elStuName.value.trim();
+      if (!name) { elErrStage1.textContent = tStr("errNeedName"); elStuName.focus(); return; }
+      if (litPoints.length < targetStars) {
+        elErrStage1.textContent = I18N[lang].errNeedStars(targetStars, targetStars - litPoints.length);
+        return;
+      }
+
+      elBtnLockPattern.disabled = true;
+      elBtnLockPattern.textContent = tStr("btnLocking");
+
+      const reqBody = {
+        name,
+        surname: surnameInfo ? surnameInfo.surname : name.slice(0, 1),
+        strokes: surnameInfo ? surnameInfo.strokes : null,
+        starCount: targetStars,
+        points: litPoints
+      };
+
+      try {
+        if (serverOnline) {
+          const res = await fetch("/api/lock", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(reqBody)
+          });
+          if (res.ok) {
+            const data = await res.json();
+            lockedId = data.id;
+            lockedSlotIndex = data.slotIndex;
+            lockedPatternId = data.patternId;
+          }
+        }
+      } catch (_) {}
+
+      if (!lockedPatternId) {
+        // Offline / pure GitHub Pages static fallback lock
+        const { pattern } = assignUniquePattern(name, litPoints, new Set());
+        lockedId = "stu_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        lockedPatternId = pattern.id;
+      }
+
+      loadSprite(lockedPatternId);
+      playChime(0, true, true);
+      stage = 2;
+
+      const pat = PATTERN_MAP[lockedPatternId];
+      elRevealImg.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(pat.svg);
+      elRevealName.textContent = patName(pat);
+      elRevealDesc.textContent = patDesc(pat);
+      elStuName2.value = name;
+      renderSuggestions();
+
+      elPillStep1.classList.remove("active");
+      elPillStep1.classList.add("done");
+      elPillStep2.classList.add("active");
+      elStage1Wrap.hidden = true;
+      elStage2Wrap.hidden = false;
+      updateSkyTip();
+    });
+
+    /* =========================================================
+     * Stage 2 Controls & Second Send (Full Star Story Card + Whisper + Voice)
+     * ========================================================= */
+    elResidencyGroup.addEventListener("click", (e) => {
+      const b = e.target.closest(".seg-btn");
+      if (!b) return;
+      residencyVal = b.dataset.val;
+      elResidencyGroup.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.val === residencyVal));
+    });
+    elFriendGroup.addEventListener("click", (e) => {
+      const b = e.target.closest(".seg-btn");
+      if (!b) return;
+      hasFriendVal = b.dataset.val;
+      elFriendGroup.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.val === hasFriendVal));
+      elFriendNameWrap.hidden = hasFriendVal !== "yes";
+    });
+    elBtnNeedSug.addEventListener("click", () => {
+      elSugDrawer.hidden = !elSugDrawer.hidden;
+      elBtnNeedSug.textContent = elSugDrawer.hidden ? tStr("needSug") : tStr("hideSug");
+    });
+
+    elBtnRecStart.addEventListener("click", () => recorder.start());
+    elBtnRecPause.addEventListener("click", () => recorder.togglePause());
+    elBtnRecFinish.addEventListener("click", () => recorder.finish());
+    elBtnRecCancel.addEventListener("click", () => recorder.cancel());
+
+    function buildCardPayload(includeWhisper) {
+      const pat = PATTERN_MAP[lockedPatternId] || PATTERNS[0];
+      const payload = {
+        format: "fanxing-star-story-card",
+        version: 4,
+        id: lockedId,
+        slotIndex: lockedSlotIndex,
+        name: elStuName2.value.trim() || elStuName.value.trim(),
+        surname: surnameInfo ? surnameInfo.surname : "",
+        strokes: surnameInfo ? surnameInfo.strokes : null,
+        starCount: targetStars,
+        points: litPoints,
+        patternId: pat.id,
+        patternNameZh: pat.nameZh,
+        patternNameEn: pat.nameEn,
+        birthday: elStuBirthday.value || "",
+        residency: residencyVal,
+        favoriteFood: elStuFood.value.trim(),
+        hasFriend: hasFriendVal,
+        friendName: hasFriendVal === "yes" ? elStuFriendName.value.trim() : "",
+        association: elStuAssoc.value.trim(),
+        audio: recorder.getAudio(),
+        createdAt: new Date().toISOString()
+      };
+      if (includeWhisper) payload.whisper = elStuWhisper.value.trim();
+      return payload;
+    }
+
+    function downloadCardFile() {
+      const payload = buildCardPayload(true);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `${payload.name}_星事卡.fanxing.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    document.getElementById("btnDownloadBackup").addEventListener("click", () => {
+      if (recorder.getStatus() === "recording" || recorder.getStatus() === "paused") {
+        elErrStage2.textContent = tStr("errRecOpen"); return;
+      }
+      downloadCardFile();
+    });
+
+    elBtnFinalSubmit.addEventListener("click", async () => {
+      elErrStage2.textContent = "";
+      if (recorder.getStatus() === "recording" || recorder.getStatus() === "paused") {
+        elErrStage2.textContent = tStr("errRecOpen"); return;
+      }
+      const name = elStuName2.value.trim();
+      if (!name) { elErrStage2.textContent = tStr("errNeedName"); elStuName2.focus(); return; }
+
+      elBtnFinalSubmit.disabled = true;
+      elBtnFinalSubmit.textContent = tStr("btnSubmitting");
+
+      const fullPayload = buildCardPayload(true);
+      let submittedLive = false;
+      if (serverOnline) {
+        try {
+          const res = await fetch("/api/submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(fullPayload)
+          });
+          if (res.ok) submittedLive = true;
+        } catch (_) {}
+      }
+
+      if (submittedLive) {
+        elSubmitSuccess.textContent = tStr("okLive");
+      } else {
+        downloadCardFile();
+        elSubmitSuccess.textContent = tStr("okStatic");
+      }
+      elSubmitSuccess.hidden = false;
+      elPillStep2.classList.add("done");
+      elBtnFinalSubmit.disabled = false;
+      elBtnFinalSubmit.textContent = tStr("btnSubmit");
+    });
+
+    /* =========================================================
+     * Realistic Moonlit Night Canvas for Free Star Lighting
+     * ========================================================= */
+    let W = window.innerWidth, H = window.innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 2);
+    function resize() {
+      W = window.innerWidth; H = window.innerHeight;
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+      canvas.style.width = W + "px"; canvas.style.height = H + "px";
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    let seed = 88421;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const bgStars = Array.from({ length: 420 }, () => ({
+      x: rand(), y: rand(), r: 0.6 + Math.pow(rand(), 2) * 1.9,
+      phase: rand() * Math.PI * 2, spd: 0.6 + rand() * 1.6,
+      tint: ["#fff8e8", "#ffffff", "#cde0ff", "#ffe1ae"][Math.floor(rand() * 4)]
+    }));
+
+    function getStageGeom() {
+      const stageW = W > 900 ? W - 490 : W;
+      const cx = stageW * 0.5;
+      const cy = W > 900 ? H * 0.49 : H * 0.24;
+      const radius = Math.min(stageW * 0.36, H * 0.32, 235);
+      return { cx, cy, radius };
+    }
+
+    function addPoint(nx, ny, pos) {
+      if (stage !== 1) return;
+      if (!targetStars) { elErrStage1.textContent = tStr("errNeedName"); elStuName.focus(); return; }
+      if (litPoints.length >= targetStars) return;
+      if (litPoints.some(([px, py]) => Math.hypot(px - nx, py - ny) < 0.08)) return;
+      elErrStage1.textContent = "";
+      litPoints.push([nx, ny]);
+      playChime(litPoints.length - 1, false, true);
+      if (pos) {
+        ripples.push({ x: pos.x, y: pos.y, r: 8, alpha: 0.9 });
+        for (let i = 0; i < 16; i++) {
+          const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.25;
+          const spd = 1.2 + Math.random() * 2.6;
+          particles.push({ x: pos.x, y: pos.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 1.6 + Math.random() * 2, alpha: 1 });
+        }
+      }
+      updateSkyTip();
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (stage !== 1) return;
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left, py = e.clientY - rect.top;
+      for (const c of screenCandidates) {
+        if (Math.hypot(c.x - px, c.y - py) < 28) { addPoint(c.nx, c.ny, { x: c.x, y: c.y }); return; }
+      }
+      const { cx, cy, radius } = getStageGeom();
+      const nx = (px - cx) / radius, ny = (py - cy) / radius;
+      if (Math.hypot(nx, ny) <= 1.05) addPoint(Number(nx.toFixed(3)), Number(ny.toFixed(3)), { x: px, y: py });
+    });
+
+    elBtnUndo.addEventListener("click", () => { if (stage === 1 && litPoints.length) { litPoints.pop(); updateSkyTip(); } });
+    elBtnClear.addEventListener("click", () => { if (stage === 1) { litPoints = []; updateSkyTip(); } });
+
+    const SVG_UNIT_PX = (100 / 130) * 256;
+    function draw(ts) {
+      const t = ts * 0.001;
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#020612");
+      sky.addColorStop(0.58, "#08142c");
+      sky.addColorStop(1, "#122746");
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+      for (const s of bgStars) {
+        const tw = 0.6 + 0.4 * Math.sin(t * s.spd + s.phase);
+        ctx.globalAlpha = 0.28 + 0.72 * tw;
+        ctx.fillStyle = s.tint;
+        ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      const { cx, cy, radius } = getStageGeom();
+      const floatY = Math.sin(t * 0.85) * 4;
+
+      screenCandidates = [];
+      if (stage === 1 && targetStars > 0 && litPoints.length < targetStars) {
+        candidateStars.forEach(([nx, ny], idx) => {
+          if (litPoints.some(([px, py]) => Math.hypot(px - nx, py - ny) < 0.08)) return;
+          const x = cx + nx * radius, y = cy + floatY + ny * radius;
+          const pulse = 1 + 0.16 * Math.sin(t * 3.2 + idx * 0.7);
+          ctx.save();
+          ctx.strokeStyle = "rgba(203,221,247,0.40)"; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(x, y, 10 * pulse, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = "rgba(255,244,214,0.86)";
+          ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          screenCandidates.push({ nx, ny, x, y });
+        });
+      }
+
+      if (stage === 2 && lockedPatternId) {
+        const sprite = loadSprite(lockedPatternId);
+        if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+          let mx = 0, my = 0;
+          litPoints.forEach(([nx, ny]) => { mx += nx; my += ny; });
+          mx /= litPoints.length; my /= litPoints.length;
+          let maxD = 0.48;
+          litPoints.forEach(([nx, ny]) => { maxD = Math.max(maxD, Math.hypot(nx - mx, ny - my)); });
+          const drawScale = (Math.max(0.6, Math.min(1.08, maxD * 1.15)) * radius) / SVG_UNIT_PX;
+          ctx.save();
+          ctx.translate(cx + mx * radius, cy + floatY + my * radius);
+          ctx.scale(drawScale, drawScale);
+          ctx.globalAlpha = 0.86;
+          ctx.drawImage(sprite, -256, -256, 512, 512);
+          ctx.restore();
+        }
+      }
+
+      if (litPoints.length >= 2) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255,229,158,0.92)"; ctx.lineWidth = 2.3;
+        ctx.shadowColor = "rgba(244,201,122,0.7)"; ctx.shadowBlur = 10;
+        ctx.beginPath();
+        litPoints.forEach(([nx, ny], i) => {
+          const x = cx + nx * radius, y = cy + floatY + ny * radius;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      litPoints.forEach(([nx, ny], idx) => {
+        const x = cx + nx * radius, y = cy + floatY + ny * radius;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 20);
+        g.addColorStop(0, "rgba(255,250,232,1)"); g.addColorStop(0.38, "rgba(244,201,122,0.72)"); g.addColorStop(1, "rgba(244,201,122,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fffef8";
+        ctx.beginPath(); ctx.arc(x, y, 4.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffe8b0"; ctx.font = "600 12px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(String(idx + 1), x, y - 14);
+      });
+
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i]; rp.r += 2.3; rp.alpha *= 0.92;
+        if (rp.alpha < 0.03) { ripples.splice(i, 1); continue; }
+        ctx.strokeStyle = `rgba(255,232,172,${rp.alpha})`; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.vx *= 0.96; pt.vy *= 0.96; pt.alpha *= 0.93;
+        if (pt.alpha < 0.03) { particles.splice(i, 1); continue; }
+        ctx.fillStyle = `rgba(255,234,176,${pt.alpha})`;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+      }
+      requestAnimationFrame(draw);
+    }
+
+    applyLanguage();
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
