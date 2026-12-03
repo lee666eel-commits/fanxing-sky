@@ -3,7 +3,7 @@
 // 将部署后得到的 https://script.google.com/macros/s/.../exec 填入下方引号内并推送到 GitHub，
 // 永久 GitHub Pages 二维码（https://lee666eel-commits.github.io/fanxing-sky/card.html）即可直接免登录收件！
 // ============================================================================
-export const DEFAULT_CLOUD_API_URL = "";
+export const DEFAULT_CLOUD_API_URL = "https://script.google.com/macros/s/AKfycbwTrfDQW76MrX2ROt5dWkomkHWhnU1QRXI0W3HPygSphV3ehaB7YohNPEq7J44R5T2r/exec";
 
 const STORAGE_KEY = "fanxing_cloud_api_url_v4";
 
