@@ -694,9 +694,9 @@
       </div>
 
       <div id="whisperLockView">
-        <p style="font-size:13.5px;color:var(--text-sub);margin-bottom:10px;" data-i18n="inboxLockHint">为保护学生隐私，请输入教师口令查看（默认：2026）</p>
+        <p id="whisperLockHint" style="font-size:13.5px;color:var(--text-sub);margin-bottom:10px;" data-i18n="inboxLockHint">为保护学生隐私，请输入教师密码</p>
         <div style="display:flex;gap:8px;">
-          <input id="whisperPassInput" class="field-input" type="password" placeholder="2026" />
+          <input id="whisperPassInput" class="field-input" type="password" autocomplete="off" />
           <button class="btn-primary" id="btnUnlockWhisper" type="button" data-i18n="unlockBtn">解锁查看</button>
         </div>
         <div class="inline-error" id="whisperPassErr"></div>
@@ -793,7 +793,10 @@
         pullCloudBtn: "立即抓取",
         openCardTab: "新标签打开星事卡", syncGithubBtn: "立即同步到 GitHub",
         inboxTitle: "老师私密悄悄话信箱",
-        inboxLockHint: "为保护学生隐私，请输入教师口令查看（默认：2026）",
+        inboxLockHint: "为保护学生隐私，请输入教师密码",
+        inboxSetupHint: "首次在离线浏览器打开，请先设定你的本机教师密码（至少 4 位，仅存本机）",
+        inboxPassPh: "请输入教师密码",
+        errPassShort: "密码至少需要 4 位字符",
         unlockBtn: "解锁查看", lockBtn: "重新锁定",
         inboxPrivacyNote: "悄悄话仅存于本机私密档案，不会推送到公开 GitHub",
         emptyRoster: "尚无星事卡",
@@ -870,7 +873,10 @@
         pullCloudBtn: "Fetch Now",
         openCardTab: "Open Card in New Tab", syncGithubBtn: "Sync to GitHub Now",
         inboxTitle: "Private Teacher Whisper Inbox",
-        inboxLockHint: "Enter teacher passcode to protect student privacy (default: 2026)",
+        inboxLockHint: "Enter teacher passcode to protect student privacy",
+        inboxSetupHint: "First-time offline setup: set a local teacher passcode (at least 4 characters)",
+        inboxPassPh: "Enter teacher passcode",
+        errPassShort: "Passcode must be at least 4 characters",
         unlockBtn: "Unlock", lockBtn: "Lock Again",
         inboxPrivacyNote: "Whispers are stored strictly in private local storage and never pushed to public GitHub.",
         emptyRoster: "No Star Story Cards yet",
@@ -922,7 +928,7 @@
       cloudOnline: false,
       cloudLastSync: "",
       serverWhisperCount: 0,
-      teacherPass: "2026",
+      teacherPass: "",
       qrMode: "pages",
       whisperUnlocked: false,
       particles: [],
@@ -1632,6 +1638,7 @@
       elEditFriendName.placeholder = tStr("friendPh");
       elEditAssoc.placeholder = tStr("assocPh");
       elEditWhisper.placeholder = tStr("whisperPh");
+      elWhisperPassInput.placeholder = tStr("inboxPassPh");
       elBtnNeedSug.textContent = elEditSugDrawer.hidden ? tStr("needSug") : tStr("hideSug");
 
       if (state.stageMode === "bridge") {
@@ -2415,8 +2422,8 @@
 
     async function renderWhisperInbox() {
       const merged = { ...state.localWhispers };
-      const pass = state.teacherPass || elWhisperPassInput.value || "2026";
-      if (state.cloudApiUrl) {
+      const pass = state.teacherPass;
+      if (state.cloudApiUrl && pass) {
         try {
           const d = await cloudGet(state.cloudApiUrl, { action: "whispers", pass });
           if (d && d.ok && Array.isArray(d.whispers)) {
@@ -2588,7 +2595,13 @@
       state.students = state.students.filter((s) => s.id !== stu.id);
       await dbDelete(stu.id);
       if (state.cloudApiUrl) {
-        try { await cloudPost(state.cloudApiUrl, { action: "delete", id: stu.id, pass: state.teacherPass || "2026" }); } catch (_) {}
+        const pw = state.teacherPass || window.prompt(tStr("inboxPassPh"), "") || "";
+        if (pw) {
+          try {
+            const r = await cloudPost(state.cloudApiUrl, { action: "delete", id: stu.id, pass: pw });
+            if (r && r.ok) state.teacherPass = pw;
+          } catch (_) {}
+        }
       }
       if (state.serverOnline) { try { await fetch("/api/cards/" + encodeURIComponent(stu.id), { method: "DELETE" }); } catch (_) {} }
       hideStageCard(); state.stageMode = "idle"; state.viewingId = null; renderRoster();
@@ -2669,7 +2682,13 @@
       elBtnPanorama.classList.remove("active");
       await dbClear();
       if (state.cloudApiUrl) {
-        try { await cloudPost(state.cloudApiUrl, { action: "reset", pass: state.teacherPass || "2026" }); } catch (_) {}
+        const pw = state.teacherPass || window.prompt(tStr("inboxPassPh"), "") || "";
+        if (pw) {
+          try {
+            const r = await cloudPost(state.cloudApiUrl, { action: "reset", pass: pw });
+            if (r && r.ok) state.teacherPass = pw;
+          } catch (_) {}
+        }
       }
       if (state.serverOnline) { try { await fetch("/api/reset", { method: "POST" }); } catch (_) {} }
       hideStageCard(); updateGuideBanner(); elHeroHint.classList.remove("hidden");
@@ -2728,25 +2747,57 @@
       }
     });
 
+    async function sha256Hex(str) {
+      if (window.crypto && window.crypto.subtle) {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return String(hashString("fx_" + str));
+    }
+
     // Private Teacher Whisper Inbox Modal
+    const elWhisperLockHint = document.getElementById("whisperLockHint");
     elBtnWhisperInbox.addEventListener("click", () => {
       elWhisperModal.hidden = false;
       elWhisperPassErr.textContent = "";
       elWhisperLockView.hidden = state.whisperUnlocked;
       elWhisperListView.hidden = !state.whisperUnlocked;
+      const isOfflineNoPass = !state.cloudApiUrl && !state.serverOnline && !localStorage.getItem("fanxing_local_pass_hash");
+      elWhisperLockHint.textContent = isOfflineNoPass ? tStr("inboxSetupHint") : tStr("inboxLockHint");
       if (state.whisperUnlocked) renderWhisperInbox();
       else setTimeout(() => elWhisperPassInput.focus(), 50);
     });
     document.getElementById("btnCloseWhisper").addEventListener("click", () => { elWhisperModal.hidden = true; });
     document.getElementById("btnUnlockWhisper").addEventListener("click", async () => {
       const entered = (elWhisperPassInput.value || "").trim();
-      let ok = entered === "2026";
+      if (!entered) { elWhisperPassErr.textContent = tStr("errPass"); return; }
+      let ok = false;
+      let errMsg = tStr("errPass");
+
       if (state.cloudApiUrl) {
         try {
           const check = await cloudGet(state.cloudApiUrl, { action: "whispers", pass: entered });
           ok = Boolean(check && check.ok);
+          if (!ok && check && check.error && check.error !== "Invalid passcode") errMsg = check.error;
         } catch (_) {}
+      } else if (state.serverOnline) {
+        try {
+          const r = await fetch("/api/whispers?pass=" + encodeURIComponent(entered));
+          ok = r.ok;
+        } catch (_) {}
+      } else {
+        // Pure offline fallback: first-time teacher sets their own local browser passcode (stored hashed, never hardcoded in HTML)
+        const storedHash = localStorage.getItem("fanxing_local_pass_hash");
+        const enteredHash = await sha256Hex(entered);
+        if (!storedHash) {
+          if (entered.length < 4) { elWhisperPassErr.textContent = tStr("errPassShort"); return; }
+          localStorage.setItem("fanxing_local_pass_hash", enteredHash);
+          ok = true;
+        } else {
+          ok = enteredHash === storedHash;
+        }
       }
+
       if (ok) {
         state.teacherPass = entered;
         state.whisperUnlocked = true;
@@ -2755,12 +2806,13 @@
         elWhisperListView.hidden = false;
         renderWhisperInbox();
       } else {
-        elWhisperPassErr.textContent = tStr("errPass");
+        elWhisperPassErr.textContent = errMsg;
       }
     });
     elWhisperPassInput.addEventListener("keydown", (e) => { if (e.key === "Enter") document.getElementById("btnUnlockWhisper").click(); });
     document.getElementById("btnLockWhisper").addEventListener("click", () => {
       state.whisperUnlocked = false;
+      state.teacherPass = "";
       elWhisperPassInput.value = "";
       elWhisperLockView.hidden = false;
       elWhisperListView.hidden = true;

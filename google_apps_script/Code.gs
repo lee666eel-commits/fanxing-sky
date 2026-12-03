@@ -20,11 +20,22 @@
  * ============================================================================
  */
 
-const TEACHER_PASSCODE = "2026"; // 查看悄悄话 / 移出 / 清空口令（可自行修改）
+const TEACHER_PASSCODE = "请改成你自己的密码"; // 必填：粘贴进你的 Apps Script 后，请改成只有你知道的密码（未改前将拒绝解锁）
 const SHEET_PUBLIC = "PublicCards";
 const SHEET_WHISPERS = "PrivateWhispers";
 const SHEET_AUDIO = "AudioChunks";
 const AUDIO_CHUNK_SIZE = 45000; // 低于 Google Sheets 单格 50,000 字符上限，避免超长录音截断
+
+function checkTeacherPass_(pw) {
+  const cfg = String(TEACHER_PASSCODE || "").trim();
+  if (!cfg || cfg === "请改成你自己的密码") {
+    return { ok: false, error: "请先在 Google Apps Script 第 23 行把 TEACHER_PASSCODE 改成你自己的密码" };
+  }
+  if (String(pw || "") !== cfg) {
+    return { ok: false, error: "Invalid passcode" };
+  }
+  return { ok: true };
+}
 
 // 与 assets/shared_data.js 保持 100% 一致的 50 套星象编号
 const PATTERN_IDS = [
@@ -303,9 +314,9 @@ function doGet(e) {
   }
 
   if (action === "whispers") {
-    const pw = String(params.pass || "");
-    if (pw !== TEACHER_PASSCODE) {
-      return jsonOutput_({ ok: false, error: "Invalid passcode" });
+    const auth = checkTeacherPass_(params.pass);
+    if (!auth.ok) {
+      return jsonOutput_(auth);
     }
     const sh = getOrCreateSheet_(SHEET_WHISPERS, WHISPER_HEADERS);
     const lastRow = sh.getLastRow();
@@ -483,8 +494,9 @@ function doPost(e) {
 
     // Teacher-only delete (requires TEACHER_PASSCODE)
     if (action === "delete") {
-      if (String(body.pass || "") !== TEACHER_PASSCODE) {
-        return jsonOutput_({ ok: false, error: "Invalid passcode" });
+      const auth = checkTeacherPass_(body.pass);
+      if (!auth.ok) {
+        return jsonOutput_(auth);
       }
       const delId = String(body.id || "").trim();
       if (!delId) return jsonOutput_({ ok: false, error: "Missing id" });
@@ -496,8 +508,9 @@ function doPost(e) {
 
     // Teacher-only reset (requires TEACHER_PASSCODE; preserves whispers unless clearWhispers: true)
     if (action === "reset") {
-      if (String(body.pass || "") !== TEACHER_PASSCODE) {
-        return jsonOutput_({ ok: false, error: "Invalid passcode" });
+      const auth = checkTeacherPass_(body.pass);
+      if (!auth.ok) {
+        return jsonOutput_(auth);
       }
       if (pubSheet.getLastRow() >= 2) pubSheet.deleteRows(2, pubSheet.getLastRow() - 1);
       const audSheet = getOrCreateSheet_(SHEET_AUDIO, AUDIO_HEADERS);

@@ -2,7 +2,9 @@ import http.server
 import json
 import os
 import re
+import secrets
 import socket
+import secrets
 import socketserver
 import subprocess
 import threading
@@ -19,7 +21,23 @@ WHISPER_FILE = PRIVATE_DIR / "whispers.json"
 PRIVATE_DIR.mkdir(parents=True, exist_ok=True)
 (BASE_DIR / "data").mkdir(parents=True, exist_ok=True)
 
-TEACHER_PASSCODE = os.environ.get("FANXING_TEACHER_PASS", "2026")
+PASSCODE_FILE = PRIVATE_DIR / "passcode.txt"
+
+
+def load_or_create_teacher_passcode():
+    env_pw = os.environ.get("FANXING_TEACHER_PASS", "").strip()
+    if env_pw:
+        return env_pw
+    if PASSCODE_FILE.exists():
+        saved = PASSCODE_FILE.read_text(encoding="utf-8").strip()
+        if saved:
+            return saved
+    generated = "".join(str(secrets.randbelow(10)) for _ in range(6))
+    PASSCODE_FILE.write_text(generated, encoding="utf-8")
+    return generated
+
+
+TEACHER_PASSCODE = load_or_create_teacher_passcode()
 AUTO_PUSH_GITHUB = os.environ.get("FANXING_AUTO_PUSH", "1") == "1"
 
 # Extract exact 50 pattern IDs from assets/shared_data.js so server and frontend stay 100% synced
@@ -381,6 +399,7 @@ if __name__ == "__main__":
     print("《繁星》初一 360° 星空 · 现场收集＋GitHub 自动同步服务已启动")
     print(f"讲台大屏（班级星空）: {local_url}")
     print(f"现场扫码（星事卡页）: {lan_card_url}")
+    print(f"本机悄悄话解锁密码  : {TEACHER_PASSCODE}  （仅存本机 private/passcode.txt，绝不上传 GitHub）")
     print("提示：点击右上角「现场二维码」即可投放二维码；悄悄话仅存本机 private/。")
     print("=" * 64)
     threading.Timer(0.6, lambda: webbrowser.open(local_url)).start()
